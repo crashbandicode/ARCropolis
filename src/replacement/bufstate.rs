@@ -148,26 +148,27 @@ impl Output<'_> {
     }
 }
 
-#[derive(Clone, Copy)]
-struct LineArgs<'a> {
-    kind: &'a str,
-    tick: u64,
-    call: u64,
-    address: u64,
-    len: u64,
-    file: u64,
-    first: &'a Query,
-    second: Option<&'a Query>,
+#[derive(Clone, Copy, Debug)]
+pub struct Line<'a> {
+    pub kind: &'a str,
+    pub tick: u64,
+    pub call: u64,
+    pub address: u64,
+    pub len: u64,
+    pub last_file: u64,
+    pub first: &'a Query,
+    pub second: Option<&'a Query>,
+    pub dropped: u64,
 }
 
-fn write_line<F: Fields>(dest: &mut F, args: LineArgs<'_>) {
-    let LineArgs { kind, tick, call, address, len, file, first, second } = args;
+fn write_line<F: Fields>(dest: &mut F, args: &Line<'_>) {
+    let Line { kind, tick, call, address, len, last_file, first, second, dropped } = *args;
     dest.field(format_args!("tick={}", tick));
     dest.field(format_args!(" kind={}", kind));
     dest.field(format_args!(" call={}", call));
     dest.field(format_args!(" buffer=0x{:x}", address));
     dest.field(format_args!(" size=0x{:x}", len));
-    dest.field(format_args!(" file=0x{:x}", file));
+    dest.field(format_args!(" last_file=0x{:x}", last_file));
     match first {
         Query::Failed(result) => {
             dest.field(format_args!(" query=failed"));
@@ -202,13 +203,10 @@ fn write_line<F: Fields>(dest: &mut F, args: LineArgs<'_>) {
             }
         }
     }
+    dest.field(format_args!(" dropped={}", dropped));
 }
 
-pub fn line(
-    out: &mut [u8], kind: &str, tick: u64, call: u64, address: u64, len: u64, file: u64,
-    first: &Query, second: Option<&Query>,
-) -> usize {
-    let args = LineArgs { kind, tick, call, address, len, file, first, second };
+pub fn line(out: &mut [u8], args: &Line<'_>) -> usize {
     let mut count = Counter(0);
     write_line(&mut count, args);
     let reserve = if count.0.saturating_add(1) > out.len() { 9 } else { 1 };
@@ -243,7 +241,7 @@ fn write_stats<F: Fields>(dest: &mut F, tick: u64, s: &Stats) {
     dest.field(format_args!(" queries={}", s.queries));
     dest.field(format_args!(" alarms={}", s.alarms));
     dest.field(format_args!(" notes={}", s.notes));
-    dest.field(format_args!(" skipped={}", s.skipped));
+    dest.field(format_args!(" dropped={}", s.dropped));
     dest.field(format_args!(" query_ticks={}", s.query_ticks));
     dest.field(format_args!(" observe_ticks={}", s.observe_ticks));
     dest.field(format_args!(" tick_hz=19200000"));
@@ -265,7 +263,7 @@ pub struct Stats {
     pub queries: u64,
     pub alarms: u64,
     pub notes: u64,
-    pub skipped: u64,
+    pub dropped: u64,
     pub query_ticks: u64,
     pub observe_ticks: u64,
 }
@@ -280,12 +278,13 @@ mod tests {
     use core::sync::atomic::AtomicU64;
 
     fn heap() -> MemoryInfo {
-        MemoryInfo { address: 0x1000, size: 0x1000, state: 0x00040005, permission: 3, ..MemoryInfo::default() }
+        MemoryInfo { address: 0x1000, size: 0x1000, state: 0x0004_0005, permission: 3, ..MemoryInfo::default() }
     }
 
     fn rendered(first: &Query, second: Option<&Query>) -> String {
         let mut out = [0u8; LINE_MAX];
-        let n = line(&mut out, "alarm", 1, 2, 0x1f00, 0x200, 0, first, second);
+        let args = Line { kind: "alarm", tick: 1, call: 2, address: 0x1f00, len: 0x200, last_file: 0, first, second, dropped: 0 };
+        let n = line(&mut out, &args);
         String::from_utf8(out[..n].to_vec()).unwrap()
     }
 
@@ -316,14 +315,14 @@ mod tests {
         let first = Query::Failed(0xd401);
         assert_eq!(classify(&first, None), Class::Alarm);
         let text = rendered(&first, None);
-        assert_eq!(text, "tick=1 kind=alarm call=2 buffer=0x1f00 size=0x200 file=0x0 query=failed result=0xd401\n");
+        assert_eq!(text, "tick=1 kind=alarm call=2 buffer=0x1f00 size=0x200 last_file=0x0 query=failed result=0xd401 dropped=0\n");
         assert!(!text.contains("state=") && !text.contains("type="));
     }
 
     #[test]
     fn writable_stack_type_is_a_note() {
         let info = MemoryInfo { state: 0xb, ..heap() };
-        assert_eq!(signature(&info), 0xb0000000000 | 0x300000000);
+        assert_eq!(signature(&info), 0x0b00_0000_0000 | 0x0003_0000_0000);
         assert_eq!(classify(&Query::Block(info), None), Class::Note(signature(&info)));
     }
 
@@ -343,9 +342,9 @@ mod tests {
         let failed = Query::Failed(0xd401);
         assert_eq!(classify(&first, Some(&good)), Class::Quiet);
         assert_eq!(classify(&first, Some(&bad)), Class::Alarm);
-        assert!(rendered(&first, Some(&bad)).contains("covers=0 next=ok next_block=0x2000 next_size=0x1000 next_state=0x40005 next_type=0x5 next_perm=0x1 next_attr=0x0\n"));
+        assert!(rendered(&first, Some(&bad)).contains("covers=0 next=ok next_block=0x2000 next_size=0x1000 next_state=0x40005 next_type=0x5 next_perm=0x1 next_attr=0x0 dropped=0\n"));
         assert_eq!(classify(&first, Some(&failed)), Class::Alarm);
-        assert!(rendered(&first, Some(&failed)).ends_with(" next=failed next_result=0xd401\n"));
+        assert!(rendered(&first, Some(&failed)).ends_with(" next=failed next_result=0xd401 dropped=0\n"));
         assert_eq!(classify(&first, Some(&odd)), Class::Note(signature(&odd_info)));
     }
 
@@ -386,15 +385,16 @@ mod tests {
     fn golden_alarm_line_for_the_2026_11_26_buffer() {
         let first = Query::Block(MemoryInfo { address: 0x27b7440000, size: 0x20000, state: 5, attributes: 1, permission: 0, ipc: 0, device: 0, padding: 0 });
         let mut out = [0; LINE_MAX];
-        let n = line(&mut out, "alarm", 123456789, 42, 0x27b7440000, 0x15eb0, 0x2a3f29eb71, &first, None);
-        assert_eq!(&out[..n], b"tick=123456789 kind=alarm call=42 buffer=0x27b7440000 size=0x15eb0 file=0x2a3f29eb71 query=ok block=0x27b7440000 block_size=0x20000 state=0x5 type=0x5 perm=0x0 attr=0x1 ipc=0 device=0 covers=1\n");
+        let args = Line { kind: "alarm", tick: 123456789, call: 42, address: 0x27b7440000, len: 0x15eb0, last_file: 0x2a3f29eb71, first: &first, second: None, dropped: 0 };
+        let n = line(&mut out, &args);
+        assert_eq!(&out[..n], b"tick=123456789 kind=alarm call=42 buffer=0x27b7440000 size=0x15eb0 last_file=0x2a3f29eb71 query=ok block=0x27b7440000 block_size=0x20000 state=0x5 type=0x5 perm=0x0 attr=0x1 ipc=0 device=0 covers=1 dropped=0\n");
     }
 
     #[test]
     fn golden_two_block_line() {
         let first = Query::Block(heap());
         let next = Query::Block(MemoryInfo { address: 0x2000, state: 0xb, ..heap() });
-        assert_eq!(rendered(&first, Some(&next)), "tick=1 kind=alarm call=2 buffer=0x1f00 size=0x200 file=0x0 query=ok block=0x1000 block_size=0x1000 state=0x40005 type=0x5 perm=0x3 attr=0x0 ipc=0 device=0 covers=0 next=ok next_block=0x2000 next_size=0x1000 next_state=0xb next_type=0xb next_perm=0x3 next_attr=0x0\n");
+        assert_eq!(rendered(&first, Some(&next)), "tick=1 kind=alarm call=2 buffer=0x1f00 size=0x200 last_file=0x0 query=ok block=0x1000 block_size=0x1000 state=0x40005 type=0x5 perm=0x3 attr=0x0 ipc=0 device=0 covers=0 next=ok next_block=0x2000 next_size=0x1000 next_state=0xb next_type=0xb next_perm=0x3 next_attr=0x0 dropped=0\n");
     }
 
     #[test]
@@ -407,9 +407,9 @@ mod tests {
     #[test]
     fn golden_stats_line() {
         let mut out = [0; LINE_MAX];
-        let s = Stats { files: 1, calls: 1024, queries: 1026, alarms: 3, notes: 4, skipped: 5, query_ticks: 6, observe_ticks: 7 };
+        let s = Stats { files: 1, calls: 1024, queries: 1026, alarms: 3, notes: 4, dropped: 5, query_ticks: 6, observe_ticks: 7 };
         let n = stats_line(&mut out, 123, &s);
-        assert_eq!(&out[..n], b"tick=123 stats files=1 calls=1024 queries=1026 alarms=3 notes=4 skipped=5 query_ticks=6 observe_ticks=7 tick_hz=19200000\n");
+        assert_eq!(&out[..n], b"tick=123 stats files=1 calls=1024 queries=1026 alarms=3 notes=4 dropped=5 query_ticks=6 observe_ticks=7 tick_hz=19200000\n");
     }
 
     #[test]
@@ -423,8 +423,9 @@ mod tests {
         let info = MemoryInfo { address: u64::MAX, size: u64::MAX, state: u32::MAX, attributes: u32::MAX, permission: u32::MAX, ipc: u32::MAX, device: u32::MAX, padding: u32::MAX };
         let q = Query::Block(info);
         let mut out = [0; LINE_MAX];
-        let n = line(&mut out, "alarm", u64::MAX, u64::MAX, u64::MAX, u64::MAX, u64::MAX, &q, Some(&q));
-        assert_eq!(n, 448);
+        let args = Line { kind: "alarm", tick: u64::MAX, call: u64::MAX, address: u64::MAX, len: u64::MAX, last_file: u64::MAX, first: &q, second: Some(&q), dropped: u64::MAX };
+        let n = line(&mut out, &args);
+        assert_eq!(n, 482);
         assert!(n <= LINE_MAX);
         assert!(!String::from_utf8_lossy(&out[..n]).contains("trunc=1"));
     }
@@ -433,7 +434,8 @@ mod tests {
     fn short_buffer_marks_truncation_and_keeps_whole_fields() {
         let first = Query::Block(heap());
         let mut out = [0; 96];
-        let n = line(&mut out, "alarm", 123456789, 42, 0x27b7440000, 0x15eb0, 0x2a3f29eb71, &first, None);
+        let args = Line { kind: "alarm", tick: 123456789, call: 42, address: 0x27b7440000, len: 0x15eb0, last_file: 0x2a3f29eb71, first: &first, second: None, dropped: 0 };
+        let n = line(&mut out, &args);
         let text = core::str::from_utf8(&out[..n]).unwrap();
         assert!(n <= 96 && text.ends_with(" trunc=1\n"));
         for field in text.trim_end().split(' ') {
@@ -441,5 +443,18 @@ mod tests {
             assert!(!key.is_empty() && !value.is_empty());
         }
         assert!(text.starts_with("tick=123456789 kind=alarm call=42 buffer=0x27b7440000 size=0x15eb0 "));
+    }
+
+    #[test]
+    fn dropped_count_is_the_last_field() {
+        let failed = Query::Failed(0xd401);
+        let first = Query::Block(heap());
+        let second = Query::Block(MemoryInfo { address: 0x2000, ..heap() });
+        let mut out = [0; LINE_MAX];
+        for (sample, next) in [(&failed, None), (&first, Some(&second))] {
+            let args = Line { kind: "alarm", tick: 1, call: 2, address: 0x1f00, len: 0x200, last_file: 0, first: sample, second: next, dropped: 7 };
+            let n = line(&mut out, &args);
+            assert!(out[..n].ends_with(b" dropped=7\n"));
+        }
     }
 }
