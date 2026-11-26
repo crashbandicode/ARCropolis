@@ -6,9 +6,8 @@ mod lutkey;
 #[path = "../../src/replacement/indexmask.rs"]
 mod indexmask;
 
-#[allow(dead_code)]
 #[path = "../../src/replacement/bufstate.rs"]
-mod bufstate;
+pub mod bufstate;
 
 #[test]
 fn observer_never_consumes_or_allocates() {
