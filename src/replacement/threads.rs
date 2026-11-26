@@ -20,6 +20,9 @@ fn inflate_incoming(ctx: &InlineCtx) {
     let file_path = &arc.get_file_paths()[file_info.file_path_index];
     let path_hash = file_path.path.hash40();
 
+    #[cfg(all(target_os = "switch", feature = "inflate-diag"))]
+    super::bufdiag::note_file(path_hash.0);
+
     debug!(
         target: "no-mod-path",
         "[ResInflateThread::inflate_incoming | #{:#08X} | Type: {} | {:>3} / {:>3}] Incoming '{}'",
@@ -48,6 +51,8 @@ fn inflate_dir_file(arg: u64, out_decomp_data: &mut InflateFile, comp_data: &Inf
         out_decomp_data.len()
     );
 
+    #[cfg(all(target_os = "switch", feature = "inflate-diag"))]
+    super::bufdiag::observe(out_decomp_data);
     let result = call_original!(arg, out_decomp_data, comp_data);
 
     if result == 0x0 {
@@ -199,5 +204,7 @@ fn res_loop_common() {
 }
 
 pub fn install() {
+    #[cfg(all(target_os = "switch", feature = "inflate-diag"))]
+    super::bufdiag::init();
     skyline::install_hooks!(inflate_incoming, inflate_dir_file, res_loop_start, res_loop_refresh);
 }

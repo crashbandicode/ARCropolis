@@ -33,15 +33,230 @@ pub const NOTE_MAX: usize = 8;
 pub const LOG_CAP: u64 = 64 * 1024;
 pub const INIT_CAP: u64 = 32 * 1024;
 
-pub fn signature(_: &MemoryInfo) -> u64 { 0 }
-pub fn covers(_: &MemoryInfo, _: u64, _: u64) -> bool { false }
-pub fn next_address(_: &Query, _: u64, _: u64) -> Option<u64> { None }
-pub fn classify(_: &Query, _: Option<&Query>) -> Class { Class::Quiet }
-pub fn claim_note(_: &[core::sync::atomic::AtomicU64], _: u64) -> bool { false }
-pub fn admit(_: u64, _: u64, _: u64) -> bool { false }
-pub fn line(_: &mut [u8], _: &str, _: u64, _: u64, _: u64, _: u64, _: u64, _: &Query, _: Option<&Query>) -> usize { 0 }
-pub fn init_line(_: &mut [u8], _: u64, _: &str, _: u64) -> usize { 0 }
-pub fn stats_line(_: &mut [u8], _: u64, _: &Stats) -> usize { 0 }
+pub fn signature(info: &MemoryInfo) -> u64 {
+    ((info.state & 0xff) as u64) << 40 | ((info.permission & 0xff) as u64) << 32 | info.attributes as u64
+}
+
+pub fn covers(info: &MemoryInfo, address: u64, len: u64) -> bool {
+    match (info.address.checked_add(info.size), address.checked_add(len)) {
+        (Some(block_end), Some(buffer_end)) => info.address <= address && address < block_end && buffer_end <= block_end,
+        _ => false,
+    }
+}
+
+pub fn next_address(first: &Query, address: u64, len: u64) -> Option<u64> {
+    let Query::Block(info) = first else { return None };
+    let block_end = info.address.checked_add(info.size)?;
+    let buffer_end = address.checked_add(len)?;
+    (info.address <= address && address < block_end && block_end < buffer_end).then_some(block_end)
+}
+
+pub fn classify(first: &Query, second: Option<&Query>) -> Class {
+    let mut note = None;
+    for sample in [Some(first), second].iter().copied().flatten() {
+        let Query::Block(info) = sample else { return Class::Alarm };
+        let kind = info.state & 0xff;
+        if kind == TYPE_FREE || info.permission & PERM_RW != PERM_RW {
+            return Class::Alarm;
+        }
+        if note.is_none() && (kind != TYPE_HEAP || info.attributes != 0) {
+            note = Some(signature(info));
+        }
+    }
+    note.map_or(Class::Quiet, Class::Note)
+}
+
+pub fn claim_note(table: &[core::sync::atomic::AtomicU64], sig: u64) -> bool {
+    use core::sync::atomic::Ordering::Relaxed;
+    let Some(value) = sig.checked_add(1) else { return false };
+    for slot in table {
+        match slot.compare_exchange(0, value, Relaxed, Relaxed) {
+            Ok(_) => return true,
+            Err(existing) if existing == value => return false,
+            Err(_) => {}
+        }
+    }
+    false
+}
+
+pub fn admit(offset: u64, len: u64, cap: u64) -> bool {
+    offset.checked_add(len).is_some_and(|end| end <= cap)
+}
+
+trait Fields {
+    fn field(&mut self, args: core::fmt::Arguments<'_>);
+}
+
+struct Counter(usize);
+
+impl core::fmt::Write for Counter {
+    fn write_str(&mut self, text: &str) -> core::fmt::Result {
+        self.0 = self.0.saturating_add(text.len());
+        Ok(())
+    }
+}
+
+impl Fields for Counter {
+    fn field(&mut self, args: core::fmt::Arguments<'_>) {
+        let _ = core::fmt::write(self, args);
+    }
+}
+
+struct Output<'a> {
+    out: &'a mut [u8],
+    pos: usize,
+    limit: usize,
+    truncated: bool,
+}
+
+impl core::fmt::Write for Output<'_> {
+    fn write_str(&mut self, text: &str) -> core::fmt::Result {
+        let end = self.pos.checked_add(text.len()).ok_or(core::fmt::Error)?;
+        if end > self.limit {
+            return Err(core::fmt::Error);
+        }
+        let target = self.out.get_mut(self.pos..end).ok_or(core::fmt::Error)?;
+        target.copy_from_slice(text.as_bytes());
+        self.pos = end;
+        Ok(())
+    }
+}
+
+impl Fields for Output<'_> {
+    fn field(&mut self, args: core::fmt::Arguments<'_>) {
+        if self.truncated {
+            return;
+        }
+        let start = self.pos;
+        if core::fmt::write(self, args).is_err() {
+            self.pos = start;
+            self.truncated = true;
+        }
+    }
+}
+
+impl Output<'_> {
+    fn finish(&mut self) -> usize {
+        let suffix: &[u8] = if self.truncated { b" trunc=1\n" } else { b"\n" };
+        if let Some(end) = self.pos.checked_add(suffix.len()) {
+            if let Some(target) = self.out.get_mut(self.pos..end) {
+                target.copy_from_slice(suffix);
+                return end;
+            }
+        }
+        0
+    }
+}
+
+#[derive(Clone, Copy)]
+struct LineArgs<'a> {
+    kind: &'a str,
+    tick: u64,
+    call: u64,
+    address: u64,
+    len: u64,
+    file: u64,
+    first: &'a Query,
+    second: Option<&'a Query>,
+}
+
+fn write_line<F: Fields>(dest: &mut F, args: LineArgs<'_>) {
+    let LineArgs { kind, tick, call, address, len, file, first, second } = args;
+    dest.field(format_args!("tick={}", tick));
+    dest.field(format_args!(" kind={}", kind));
+    dest.field(format_args!(" call={}", call));
+    dest.field(format_args!(" buffer=0x{:x}", address));
+    dest.field(format_args!(" size=0x{:x}", len));
+    dest.field(format_args!(" file=0x{:x}", file));
+    match first {
+        Query::Failed(result) => {
+            dest.field(format_args!(" query=failed"));
+            dest.field(format_args!(" result=0x{:x}", result));
+        }
+        Query::Block(info) => {
+            dest.field(format_args!(" query=ok"));
+            dest.field(format_args!(" block=0x{:x}", info.address));
+            dest.field(format_args!(" block_size=0x{:x}", info.size));
+            dest.field(format_args!(" state=0x{:x}", info.state));
+            dest.field(format_args!(" type=0x{:x}", info.state & 0xff));
+            dest.field(format_args!(" perm=0x{:x}", info.permission));
+            dest.field(format_args!(" attr=0x{:x}", info.attributes));
+            dest.field(format_args!(" ipc={}", info.ipc));
+            dest.field(format_args!(" device={}", info.device));
+            dest.field(format_args!(" covers={}", u8::from(covers(info, address, len))));
+            match second {
+                Some(Query::Failed(result)) => {
+                    dest.field(format_args!(" next=failed"));
+                    dest.field(format_args!(" next_result=0x{:x}", result));
+                }
+                Some(Query::Block(next)) => {
+                    dest.field(format_args!(" next=ok"));
+                    dest.field(format_args!(" next_block=0x{:x}", next.address));
+                    dest.field(format_args!(" next_size=0x{:x}", next.size));
+                    dest.field(format_args!(" next_state=0x{:x}", next.state));
+                    dest.field(format_args!(" next_type=0x{:x}", next.state & 0xff));
+                    dest.field(format_args!(" next_perm=0x{:x}", next.permission));
+                    dest.field(format_args!(" next_attr=0x{:x}", next.attributes));
+                }
+                None => {}
+            }
+        }
+    }
+}
+
+pub fn line(
+    out: &mut [u8], kind: &str, tick: u64, call: u64, address: u64, len: u64, file: u64,
+    first: &Query, second: Option<&Query>,
+) -> usize {
+    let args = LineArgs { kind, tick, call, address, len, file, first, second };
+    let mut count = Counter(0);
+    write_line(&mut count, args);
+    let reserve = if count.0.saturating_add(1) > out.len() { 9 } else { 1 };
+    let mut dest = Output { limit: out.len().saturating_sub(reserve), out, pos: 0, truncated: false };
+    write_line(&mut dest, args);
+    dest.finish()
+}
+
+fn write_init<F: Fields>(dest: &mut F, tick: u64, version: &str, offset: u64) {
+    dest.field(format_args!("tick={}", tick));
+    dest.field(format_args!(" init"));
+    dest.field(format_args!(" version={}", version));
+    dest.field(format_args!(" offset={}", offset));
+    dest.field(format_args!(" cap=65536"));
+    dest.field(format_args!(" tick_hz=19200000"));
+}
+
+pub fn init_line(out: &mut [u8], tick: u64, version: &str, offset: u64) -> usize {
+    let mut count = Counter(0);
+    write_init(&mut count, tick, version, offset);
+    let reserve = if count.0.saturating_add(1) > out.len() { 9 } else { 1 };
+    let mut dest = Output { limit: out.len().saturating_sub(reserve), out, pos: 0, truncated: false };
+    write_init(&mut dest, tick, version, offset);
+    dest.finish()
+}
+
+fn write_stats<F: Fields>(dest: &mut F, tick: u64, s: &Stats) {
+    dest.field(format_args!("tick={}", tick));
+    dest.field(format_args!(" stats"));
+    dest.field(format_args!(" files={}", s.files));
+    dest.field(format_args!(" calls={}", s.calls));
+    dest.field(format_args!(" queries={}", s.queries));
+    dest.field(format_args!(" alarms={}", s.alarms));
+    dest.field(format_args!(" notes={}", s.notes));
+    dest.field(format_args!(" skipped={}", s.skipped));
+    dest.field(format_args!(" query_ticks={}", s.query_ticks));
+    dest.field(format_args!(" observe_ticks={}", s.observe_ticks));
+    dest.field(format_args!(" tick_hz=19200000"));
+}
+
+pub fn stats_line(out: &mut [u8], tick: u64, s: &Stats) -> usize {
+    let mut count = Counter(0);
+    write_stats(&mut count, tick, s);
+    let reserve = if count.0.saturating_add(1) > out.len() { 9 } else { 1 };
+    let mut dest = Output { limit: out.len().saturating_sub(reserve), out, pos: 0, truncated: false };
+    write_stats(&mut dest, tick, s);
+    dest.finish()
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Stats {
@@ -55,7 +270,9 @@ pub struct Stats {
     pub observe_ticks: u64,
 }
 
-pub fn stats_due(_: u64) -> bool { false }
+pub fn stats_due(calls: u64) -> bool {
+    calls >= 1024 && calls.is_power_of_two()
+}
 
 #[cfg(test)]
 mod tests {
