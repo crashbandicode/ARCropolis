@@ -3,6 +3,10 @@ pub mod lookup;
 
 pub mod addition;
 // pub mod config;
+#[cfg(all(target_os = "switch", feature = "inflate-diag"))]
+mod bufstate;
+#[cfg(all(target_os = "switch", feature = "inflate-diag"))]
+mod bufdiag;
 pub mod preprocess;
 mod stream;
 mod threads;
