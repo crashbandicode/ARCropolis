@@ -6,6 +6,10 @@ mod lutkey;
 #[path = "../../src/replacement/indexmask.rs"]
 mod indexmask;
 
+#[allow(dead_code)]
+#[path = "../../src/replacement/bufstate.rs"]
+mod bufstate;
+
 pub mod utils {
     pub mod paths {
         use std::path::PathBuf;
