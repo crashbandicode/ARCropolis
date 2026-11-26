@@ -1,7 +1,7 @@
 use core::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use skyline::nn;
 
-use super::bufstate::{self, Class, MemoryInfo, Query, ALARM_MAX, INIT_CAP, LINE_MAX, LOG_CAP, NOTE_MAX};
+use super::bufstate::{self, Class, Line, MemoryInfo, Query, ALARM_MAX, INIT_CAP, LINE_MAX, LOG_CAP, NOTE_MAX};
 use crate::resource::InflateFile;
 
 static HANDLE: AtomicU64 = AtomicU64::new(0);
@@ -11,7 +11,7 @@ static LAST_FILE: AtomicU64 = AtomicU64::new(0);
 static CALLS: AtomicU64 = AtomicU64::new(0);
 static ALARMS: AtomicU32 = AtomicU32::new(0);
 static NOTES: [AtomicU64; NOTE_MAX] = [const { AtomicU64::new(0) }; NOTE_MAX];
-static SKIPPED: AtomicU64 = AtomicU64::new(0);
+static DROPPED: AtomicU64 = AtomicU64::new(0);
 
 #[cfg(feature = "inflate-diag-cost")]
 static FILES: AtomicU64 = AtomicU64::new(0);
@@ -33,8 +33,11 @@ pub fn init() {
         if nn::fs::OpenFile(&mut handle, PATH.as_ptr(), mode) != 0 {
             return;
         }
+        if handle.handle == 0 {
+            return;
+        }
         let mut offset = 0i64;
-        if handle.handle == 0 || nn::fs::GetFileSize(&mut offset, handle) != 0 || offset < 0 {
+        if nn::fs::GetFileSize(&mut offset, handle) != 0 || offset < 0 {
             nn::fs::CloseFile(handle);
             return;
         }
@@ -84,19 +87,17 @@ fn query(address: u64) -> Query {
 }
 
 fn acquire_writer() -> bool {
-    if WRITING.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed).is_ok() {
-        true
-    } else {
-        SKIPPED.fetch_add(1, Ordering::Relaxed);
-        false
-    }
+    WRITING.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed).is_ok()
 }
 
-fn write_locked(bytes: &[u8], cap: u64) {
+fn write_locked(bytes: &[u8], cap: u64) -> bool {
+    if bytes.is_empty() {
+        return false;
+    }
     let handle = HANDLE.load(Ordering::Relaxed);
     let offset = OFFSET.load(Ordering::Relaxed);
     if handle == 0 || !bufstate::admit(offset, bytes.len() as u64, cap) {
-        return;
+        return false;
     }
     let option = nn::fs::WriteOption { flags: nn::fs::WriteOptionFlag_WriteOptionFlag_Flush as i32 };
     let result = unsafe {
@@ -104,26 +105,34 @@ fn write_locked(bytes: &[u8], cap: u64) {
     };
     if result == 0 {
         OFFSET.store(offset.saturating_add(bytes.len() as u64), Ordering::Relaxed);
+        true
+    } else {
+        false
     }
 }
 
 fn write_bytes(bytes: &[u8], cap: u64) {
     if acquire_writer() {
-        write_locked(bytes, cap);
+        let _ = write_locked(bytes, cap);
         WRITING.store(false, Ordering::Release);
     }
 }
 
 fn write_anomaly(kind: &str, call: u64, address: u64, len: u64, first: &Query, second: Option<&Query>) {
     if !acquire_writer() {
+        DROPPED.fetch_add(1, Ordering::Relaxed);
         return;
     }
     let mut buffer = [0u8; LINE_MAX];
     let tick = unsafe { nn::os::GetSystemTick() };
-    let file = LAST_FILE.load(Ordering::Relaxed);
-    let n = bufstate::line(&mut buffer, kind, tick, call, address, len, file, first, second);
-    if let Some(bytes) = buffer.get(..n) {
-        write_locked(bytes, LOG_CAP);
+    let line = Line {
+        kind, tick, call, address, len, first, second,
+        last_file: LAST_FILE.load(Ordering::Relaxed),
+        dropped: DROPPED.load(Ordering::Relaxed),
+    };
+    let n = bufstate::line(&mut buffer, &line);
+    if !buffer.get(..n).is_some_and(|bytes| write_locked(bytes, LOG_CAP)) {
+        DROPPED.fetch_add(1, Ordering::Relaxed);
     }
     WRITING.store(false, Ordering::Release);
 }
@@ -140,14 +149,14 @@ fn write_stats() {
         queries: QUERIES.load(Ordering::Relaxed),
         alarms: ALARMS.load(Ordering::Relaxed) as u64,
         notes: NOTES.iter().filter(|slot| slot.load(Ordering::Relaxed) != 0).count() as u64,
-        skipped: SKIPPED.load(Ordering::Relaxed),
+        dropped: DROPPED.load(Ordering::Relaxed),
         query_ticks: QUERY_TICKS.load(Ordering::Relaxed),
         observe_ticks: OBSERVE_TICKS.load(Ordering::Relaxed),
     };
     let tick = unsafe { nn::os::GetSystemTick() };
     let n = bufstate::stats_line(&mut buffer, tick, &stats);
     if let Some(bytes) = buffer.get(..n) {
-        write_locked(bytes, LOG_CAP);
+        let _ = write_locked(bytes, LOG_CAP);
     }
     WRITING.store(false, Ordering::Release);
 }
@@ -166,6 +175,8 @@ pub fn observe(out: &InflateFile) {
         Class::Alarm => {
             if ALARMS.fetch_add(1, Ordering::Relaxed) < ALARM_MAX {
                 write_anomaly("alarm", call, address, len, &first, second.as_ref());
+            } else {
+                DROPPED.fetch_add(1, Ordering::Relaxed);
             }
         }
         Class::Note(sig) => {
