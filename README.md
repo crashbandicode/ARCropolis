@@ -26,14 +26,139 @@ While only Ryujinx has some compatibility with ARCropolis for the time being, su
 Please be aware that we are not affiliated in any way with either of these emulators, so we are not responsible for any progress on that front.
 If you are interested in using ARCropolis on a emulator, please read [the following](https://github.com/Raytwo/ARCropolis/issues/195) beforehand.
 
-## Downloads
+## Current release
 
-Head to the [releases](https://github.com/Raytwo/ARCropolis/releases/latest) page to get the latest build!  
-Beta builds are sometimes posted there, but please be aware that you are expected to provide constructive feedback when using them.
+**ARCropolis v4.1.1-patched.3** (2026-11-13) for Smash players loading mods through Skyline. [Download](https://git.syntaxbyexample.com/intpa/ARCropolis/releases/tag/v4.1.1-patched.3).
 
-### Installation and usage
+This fork of [ARCropolis 4.1.1](https://github.com/Raytwo/ARCropolis) rebuilds invalid mod caches.
 
-A wiki page is available to help get you started with [setting up ARCropolis](https://github.com/Raytwo/ARCropolis/wiki/Overview-(Getting-started)).
+### What you need
+
+| Thing | Upstream | Our fork | What the fork changes |
+| --- | --- | --- | --- |
+| Switch firmware | [latest](https://en-americas-support.nintendo.com/app/answers/detail/a_id/22525) | — | — |
+| Atmosphère | [latest](https://github.com/Atmosphere-NX/Atmosphere/releases/latest) | [RO cleanup](https://git.syntaxbyexample.com/intpa/atmosphere-ro-cleanup-p1) | Cleans up a failed module load. |
+| Super Smash Bros. Ultimate | 13.0.5 | — | — |
+| Skyline | [latest](https://github.com/skyline-dev/skyline/releases/latest) | [Skyline](https://git.syntaxbyexample.com/intpa/skyline) | Protects the log queue when multiple threads write. |
+
+### Install
+
+1. Fully close Smash. Back up your existing loader outside the plugins folder.
+2. Copy `libarcropolis.nro` to `sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libarcropolis.nro`, then launch Smash.
+3. Keep `Cargo.lock`, `SHA256SUMS.txt`, `manifest.json` on your computer.
+
+**Update** — Replace only the NRO. Keep your mods and configuration.
+
+**Uninstall** — Close Smash, remove that NRO or restore your previous loader, then restart.
+
+### What changed
+
+| Change | Guide |
+| --- | --- |
+| Caps reject.log at 64 KiB so repeated cache errors cannot fill the card. | [Mod setup](https://github.com/Raytwo/ARCropolis/wiki/Overview-(Getting-started)) |
+
+### Tested on
+
+| Feature | Hardware | Eden |
+| --- | --- | --- |
+| Caps reject.log at 64 KiB so repeated cache errors cannot fill the card. | No | No |
+
+“No” means the release records no separate test for that feature.
+
+### Known limits
+
+The release covers mod-cache handling. [Mod setup](https://github.com/Raytwo/ARCropolis/wiki/Overview-(Getting-started)).
+
+## Older releases
+
+**ARCropolis v4.1.1-patched.2** (2026-11-07) for Smash players loading mods through Skyline. [Download](https://git.syntaxbyexample.com/intpa/ARCropolis/releases/tag/v4.1.1-patched.2).
+
+This fork of [ARCropolis 4.1.1](https://github.com/Raytwo/ARCropolis) rebuilds invalid mod caches.
+
+### What you need
+
+| Thing | Upstream | Our fork | What the fork changes |
+| --- | --- | --- | --- |
+| Switch firmware | [latest](https://en-americas-support.nintendo.com/app/answers/detail/a_id/22525) | — | — |
+| Atmosphère | [latest](https://github.com/Atmosphere-NX/Atmosphere/releases/latest) | [RO cleanup](https://git.syntaxbyexample.com/intpa/atmosphere-ro-cleanup-p1) | Cleans up a failed module load. |
+| Super Smash Bros. Ultimate | 13.0.5 | — | — |
+| Skyline | [latest](https://github.com/skyline-dev/skyline/releases/latest) | [Skyline](https://git.syntaxbyexample.com/intpa/skyline) | Protects the log queue when multiple threads write. |
+
+### Install
+
+1. Fully close Smash. Back up your existing loader outside the plugins folder.
+2. Copy `libarcropolis.nro` to `sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libarcropolis.nro`, then launch Smash.
+3. Keep `SHA256SUMS.txt`, `manifest.json` on your computer.
+
+**Update** — Replace only the NRO. Keep your mods and configuration.
+
+**Uninstall** — Close Smash, remove that NRO or restore your previous loader, then restart.
+
+### What changed
+
+| Change | Guide |
+| --- | --- |
+| Rebuilds shared-file tables when the mod list changes. | [Mod setup](https://github.com/Raytwo/ARCropolis/wiki/Overview-(Getting-started)) |
+| Reads complete cached files and checks directory entries before use. | [Mod setup](https://github.com/Raytwo/ARCropolis/wiki/Overview-(Getting-started)) |
+
+### Tested on
+
+| Feature | Hardware | Eden |
+| --- | --- | --- |
+| Rebuilds shared-file tables when the mod list changes. | No | No |
+| Reads complete cached files and checks directory entries before use. | No | No |
+| Boot to title screen | No | Yes |
+
+“No” means the release records no separate test for that feature.
+
+### Known limits
+
+The release covers mod-cache handling. [Mod setup](https://github.com/Raytwo/ARCropolis/wiki/Overview-(Getting-started)).
+
+**ARCropolis v4.1.1-patched** (2026-11-07) for Smash players loading mods through Skyline. [Download](https://git.syntaxbyexample.com/intpa/ARCropolis/releases/tag/v4.1.1-patched).
+
+This fork of [ARCropolis 4.1.1](https://github.com/Raytwo/ARCropolis) rebuilds invalid mod caches.
+
+### What you need
+
+| Thing | Upstream | Our fork | What the fork changes |
+| --- | --- | --- | --- |
+| Switch firmware | [latest](https://en-americas-support.nintendo.com/app/answers/detail/a_id/22525) | — | — |
+| Atmosphère | [latest](https://github.com/Atmosphere-NX/Atmosphere/releases/latest) | [RO cleanup](https://git.syntaxbyexample.com/intpa/atmosphere-ro-cleanup-p1) | Cleans up a failed module load. |
+| Super Smash Bros. Ultimate | 13.0.5 | — | — |
+| Skyline | [latest](https://github.com/skyline-dev/skyline/releases/latest) | [Skyline](https://git.syntaxbyexample.com/intpa/skyline) | Protects the log queue when multiple threads write. |
+
+### Install
+
+1. Fully close Smash. Back up your existing loader outside the plugins folder.
+2. Copy `libarcropolis.nro` to `sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libarcropolis.nro`, then launch Smash.
+3. Keep `SHA256SUMS.txt`, `manifest.json` on your computer.
+
+**Update** — Replace only the NRO. Keep your mods and configuration.
+
+**Uninstall** — Close Smash, remove that NRO or restore your previous loader, then restart.
+
+### What changed
+
+| Change | Guide |
+| --- | --- |
+| Rebuilds invalid cache files and keeps rejected copies for inspection. | [Mod setup](https://github.com/Raytwo/ARCropolis/wiki/Overview-(Getting-started)) |
+| Lets you continue or close the game after a cache error. | [Mod setup](https://github.com/Raytwo/ARCropolis/wiki/Overview-(Getting-started)) |
+| Adds a patched title-screen label and records cache inputs. | [Mod setup](https://github.com/Raytwo/ARCropolis/wiki/Overview-(Getting-started)) |
+
+### Tested on
+
+| Feature | Hardware | Eden |
+| --- | --- | --- |
+| Rebuilds invalid cache files and keeps rejected copies for inspection. | No | No |
+| Lets you continue or close the game after a cache error. | No | No |
+| Adds a patched title-screen label and records cache inputs. | No | No |
+
+“No” means the release records no separate test for that feature.
+
+### Known limits
+
+The release covers mod-cache handling. [Mod setup](https://github.com/Raytwo/ARCropolis/wiki/Overview-(Getting-started)).
 
 ### If you run into issues
 
