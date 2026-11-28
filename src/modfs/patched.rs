@@ -553,6 +553,23 @@ mod tests {
     }
 
     #[test]
+    fn an_overlong_blob_is_not_served_as_a_complete_prefix() {
+        let root = std::env::temp_dir().join(format!("arcrop-long-blob-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        DIR_OVERRIDE.with(|slot| *slot.borrow_mut() = Some(root.clone()));
+        let entry = write(Hash40(0xbb11), 9, b"mod").unwrap();
+        let mut file = std::fs::OpenOptions::new().append(true).open(&entry.path).unwrap();
+        file.write_all(b"extended").unwrap();
+        drop(file);
+        let mut dst = [0xaa; 3];
+        let result = read_into(&entry, &mut dst);
+        DIR_OVERRIDE.with(|slot| *slot.borrow_mut() = None);
+        std::fs::remove_dir_all(root).unwrap();
+        assert!(result.is_err(), "a changed blob must fall back, not return its old prefix");
+        assert_eq!(dst, [0xaa; 3]);
+    }
+
+    #[test]
     fn reject_log_stops_growing() {
         let root = std::env::temp_dir().join(format!("arcrop-cap-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);

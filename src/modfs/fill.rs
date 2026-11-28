@@ -28,6 +28,11 @@ pub fn file_into(file: &mut std::fs::File, buffer: &mut [u8]) -> Result<usize, M
     exact_into(file, length, buffer)
 }
 
+/// Bytes offered to the game when returning a whole external stream path.
+pub(super) fn stream_size(_path: &std::path::Path, advertised: usize) -> Result<usize, ModFsError> {
+    Ok(advertised)
+}
+
 pub fn copy_into(bytes: &[u8], buffer: &mut [u8]) -> Result<usize, ModFsError> {
     if bytes.len() > buffer.len() {
         return Err(ModFsError::BufferTooSmall {
@@ -91,5 +96,14 @@ mod tests {
         let mut exact = [0xaa; 5];
         assert_eq!(file_into(&mut file, &mut exact).unwrap(), 5);
         assert_eq!(exact, [1, 2, 3, 4, 5]);
+    }
+
+    #[test]
+    fn a_stream_that_grew_is_not_offered_as_a_prefix() {
+        let path = TempFile(std::env::temp_dir().join(format!("arcrop-stream-size-{}", std::process::id())));
+        std::fs::write(&path.0, b"whole").unwrap();
+        assert_eq!(stream_size(&path.0, 5).unwrap(), 5);
+        assert!(matches!(stream_size(&path.0, 3), Err(ModFsError::BufferTooSmall { needed: 5, available: 3 })));
+        assert_eq!(stream_size(&path.0, 8).unwrap(), 5);
     }
 }
