@@ -6,11 +6,16 @@ pub(crate) fn chunk<T>(pending: &mut Option<T>, remaining: &mut usize, bytes: us
     (stock, if *remaining == 0 { pending.take() } else { None })
 }
 
-pub(crate) fn place_footer(buffer: &mut [u8], size: usize, _head: &[u8]) -> bool {
-    if size < buffer.len() {
-        let (contents, footer) = buffer.split_at_mut(buffer.len() - 0xb0);
-        footer.copy_from_slice(&contents[(size - 0xb0)..size]);
+/// Puts a replaced `.nutexb`'s 0xb0-byte footer at the end of the game's `buffer`. A replacement shorter than a
+/// footer is no texture: `head`, the stock bytes it overwrote, goes back and nothing moves.
+pub(crate) fn place_footer(buffer: &mut [u8], size: usize, head: &[u8]) -> bool {
+    if size < 0xb0 || size > buffer.len() {
+        let written = size.min(head.len()).min(buffer.len());
+        buffer[..written].copy_from_slice(&head[..written]);
+        return false;
     }
+    let end = buffer.len();
+    buffer.copy_within(size - 0xb0..size, end - 0xb0);
     true
 }
 
