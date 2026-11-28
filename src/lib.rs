@@ -372,15 +372,20 @@ fn initial_loading(_ctx: &InlineCtx) {
     api::event::send_event(Event::ModFilesystemMounted);
 }
 
+/// This fork's own release number, shown after upstream's version on the title screen. The package version stays
+/// upstream's: a pre-release package version turns the updater on, and it would offer upstream's build.
+const FORK_RELEASE: &str = "patched.4";
+
 #[skyline::hook(offset = offsets::title_screen_version())]
 fn change_version_string(arg: u64, string: *const c_char) {
     let original_str = unsafe { skyline::from_c_str(string) };
 
     if original_str.starts_with("Ver.") {
         let new_str = format!(
-            "Smash {}\nARCropolis Ver. {}-patched\0",
+            "Smash {}\nARCropolis Ver. {}-{}\0",
             original_str,
-            crate::utils::env::get_arcropolis_version()
+            crate::utils::env::get_arcropolis_version(),
+            FORK_RELEASE
         );
 
         original!()(arg, skyline::c_str(&new_str))
