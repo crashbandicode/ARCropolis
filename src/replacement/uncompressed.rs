@@ -7,15 +7,9 @@ use skyline::{
 
 use crate::{offsets, reg_x};
 
-/// Fixes the issue where files originally stored as uncompressed in the data.arc
-/// would crash if you replaced them with a file of a larger size.
-/// The reason that this works is because the destination buffer (register `x0`) is
-/// allocated with the same size as the uncompressed field of the FileData, and so
-/// when the game goes to memcpy the data out of the ResService buffer and into the destination
-/// it will crash. If we simply replace the file here instead of wherever else it would try,
-/// the game will not crash and we won't get a mem read access violation
+/// Finish the stock copy before attempting replacement. The game may request its enlarged
+/// destination size, but the service buffer holds only the remaining stock bytes.
 fn memcpy_uncompressed_fix(ctx: &InlineCtx) {
-    // For now, we will leave this as an unconditionally true if statement
     let buffer_size = reg_x!(ctx, 2) as usize;
     let (stock, hash) = crate::GLOBAL_FILESYSTEM.write().unwrap().sub_remaining_bytes(buffer_size);
     if stock != 0 {

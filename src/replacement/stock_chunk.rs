@@ -1,13 +1,9 @@
 /// Stock bytes to copy from this chunk, and the replacement to try when the input is complete.
 pub(crate) fn chunk<T>(pending: &mut Option<T>, remaining: &mut usize, bytes: usize) -> (usize, Option<T>) {
-    if bytes >= *remaining {
-        *remaining = 0;
-        let file = pending.take();
-        (if file.is_some() { 0 } else { bytes }, file)
-    } else {
-        *remaining -= bytes;
-        (bytes, None)
-    }
+    if pending.is_none() { return (bytes, None); }
+    let stock = bytes.min(*remaining);
+    *remaining -= stock;
+    (stock, if *remaining == 0 { pending.take() } else { None })
 }
 
 #[cfg(test)]

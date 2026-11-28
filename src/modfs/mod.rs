@@ -482,6 +482,19 @@ impl ModFs {
 
     pub fn resolve_stream_path(&self, hash: Hash40) -> Option<(std::path::PathBuf, usize)> {
         use crate::fs::loaders::ApiCallback;
+        use crate::replacement::{record_replace_failure, replace_error::Kind};
+
+        let checked = |path: PathBuf, limit| match fill::stream_size(&path, limit) {
+            Ok(size) => Some((path, size)),
+            Err(ModFsError::BufferTooSmall { needed, available }) => {
+                record_replace_failure(Kind::TooLong, hash.0, needed as u64, available as u64);
+                None
+            },
+            Err(_) => {
+                record_replace_failure(Kind::ReadError, hash.0, 0, limit as u64);
+                None
+            },
+        };
 
         if let Some(chain) = self.virt.chain(hash) {
             for entry in chain.entries() {
@@ -494,17 +507,13 @@ impl ModFs {
                 }
                 let end = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
                 if let Ok(s) = std::str::from_utf8(&buf[..end]) {
-                    let path = PathBuf::from(s);
-                    let size = fill::stream_size(&path, file_size).ok()?;
-                    return Some((path, size));
+                    return checked(PathBuf::from(s), file_size);
                 }
                 break;
             }
         }
 
         let (local, entry) = self.patch.entry_for_hash(hash)?;
-        let path = entry.full_path(local);
-        let size = fill::stream_size(&path, entry.size).ok()?;
-        Some((path, size))
+        checked(entry.full_path(local), entry.size)
     }
 }

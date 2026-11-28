@@ -37,9 +37,11 @@ fn inflate_incoming(ctx: &InlineCtx) {
 
     if fs.has_local(path_hash) {
         debug!("Added file '{}' to the queue.", hashes::find(path_hash).yellow());
-        fs.set_incoming(Some(path_hash));
+        // Size raising changes decomp_size, not the number of stock bytes in the archive.
+        let stock = arc.get_file_data(file_info, config::region()).comp_size;
+        fs.set_incoming(Some(path_hash), stock as usize);
     } else {
-        fs.set_incoming(None);
+        fs.set_incoming(None, 0);
     }
 }
 
