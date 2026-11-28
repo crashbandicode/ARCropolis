@@ -2,7 +2,7 @@ use owo_colors::OwoColorize;
 use skyline::{hook, hooks::InlineCtx};
 use smash_arc::{ArcLookup, Hash40};
 
-use super::{plain_index, FileInfoFlagsExt, NO_CHILD};
+use super::{plain_index, replace_error::Kind, FileInfoFlagsExt, NO_CHILD};
 use crate::{
     hashes, offsets, reg_w, reg_x,
     resource::{self, InflateFile, LoadInfo, LoadType},
@@ -74,6 +74,7 @@ pub fn handle_file_replace(hash: Hash40) {
         Ok(info) => info,
         Err(_) => {
             error!("Failed to find file info for '{}' ({:#x}) when replacing.", hashes::find(hash), hash.0);
+            super::record_replace_failure(Kind::Lookup, hash.0, 0, 0);
             return;
         },
     };
@@ -101,6 +102,7 @@ pub fn handle_file_replace(hash: Hash40) {
             filepath_index,
             file_info_indice_index
         );
+        super::record_replace_failure(Kind::NoBuffer, hash.0, 0, 0);
         return;
     }
 

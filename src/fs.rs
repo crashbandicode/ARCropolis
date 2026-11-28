@@ -12,7 +12,7 @@ use smash_arc::{ArcLookup, Hash40, LoadedArc, LoadedSearchSection};
 
 use crate::{
     api, get_path_from_hash, hashes,
-    replacement::{self, LoadedArcEx, SearchEx},
+    replacement::{self, replace_error::Kind as ReplaceFailure, LoadedArcEx, SearchEx},
     resource, PathExtension,
 };
 
@@ -240,10 +240,13 @@ impl CachedFilesystem {
                     hashes::find(hash),
                     hash.0
                 );
+                replacement::record_replace_failure(ReplaceFailure::TooLong, hash.0, needed as u64, available as u64);
                 None
             },
             Err(e) => {
                 debug!("Failed to load '{}' ({:#x}): {:?}", hashes::find(hash), hash.0, e);
+                let kind = if matches!(e, crate::modfs::ModFsError::Io(_)) { ReplaceFailure::ReadError } else { ReplaceFailure::Other };
+                replacement::record_replace_failure(kind, hash.0, 0, buffer.len() as u64);
                 None
             },
         }
@@ -608,6 +611,7 @@ impl GlobalFilesystem {
                     hashes::find(hash),
                     hash.0
                 );
+                replacement::record_replace_failure(ReplaceFailure::Other, hash.0, 0, buffer.len() as u64);
                 None
             },
         }
