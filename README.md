@@ -28,6 +28,66 @@ If you are interested in using ARCropolis on a emulator, please read [the follow
 
 ## Current release
 
+**ARCropolis v4.1.1-patched.4** (2026-11-28) for Smash players loading mods through Skyline. [Download](https://git.syntaxbyexample.com/intpa/ARCropolis/releases/tag/v4.1.1-patched.4).
+
+This fork of [ARCropolis 4.1.1](https://github.com/Raytwo/ARCropolis) rebuilds invalid mod caches and never gives the game a cut mod file.
+
+The version is upstream's 4.1.1 plus this fork's own release number, `patched.4`. The title screen shows `ARCropolis Ver. 4.1.1-patched.4`.
+
+### What you need
+
+| Thing | Upstream | Our fork | What the fork changes |
+| --- | --- | --- | --- |
+| Switch firmware | [latest](https://en-americas-support.nintendo.com/app/answers/detail/a_id/22525) | — | — |
+| Atmosphère | [latest](https://github.com/Atmosphere-NX/Atmosphere/releases/latest) | [RO cleanup](https://git.syntaxbyexample.com/intpa/atmosphere-ro-cleanup-p1) | Cleans up a failed module load. |
+| Super Smash Bros. Ultimate | 13.0.5 | — | — |
+| Skyline | [latest](https://github.com/skyline-dev/skyline/releases/latest) | [Skyline](https://git.syntaxbyexample.com/intpa/skyline) | Protects the log queue when multiple threads write. |
+
+### Install
+
+1. Fully close Smash. Back up your existing loader outside the plugins folder.
+2. Copy `libarcropolis.nro` to `sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libarcropolis.nro`, then launch Smash.
+3. Keep `SHA256SUMS.txt`, `manifest.json` on your computer.
+
+**Update** — Replace only the NRO. Keep your mods and configuration.
+
+**Uninstall** — Close Smash, remove that NRO or restore your previous loader, then restart.
+
+### What changed
+
+Upstream ARCropolis 4.1.1 and earlier releases of this fork copy the first part of a mod file that is larger than the game's buffer for it, and the game then uses the cut file. For a picture that can crash the game.
+
+| Change | Guide |
+| --- | --- |
+| A mod file larger than the game's buffer is refused; the stock file loads instead. | [Mod setup](https://github.com/Raytwo/ARCropolis/wiki/Overview-(Getting-started)) |
+| A stream file or cached patch whose size changed since boot is refused, not cut. | [Mod setup](https://github.com/Raytwo/ARCropolis/wiki/Overview-(Getting-started)) |
+| Records each refused replacement in `sd:/ultimate/arcropolis/replace-errors.log`, even with file logging off. | [File logging](https://github.com/Raytwo/ARCropolis/wiki/File-logging) |
+| Exports `arcrop_refuses_cut_files` so other plugins can tell this guarantee is present. | [Plugin API](https://github.com/Raytwo/arcropolis_api) |
+| Adds a developer build feature, `inflate-diag`, that logs the memory state of inflate buffers. | — |
+| Tracks `Cargo.lock`, so a build of the tag uses the release's dependencies. | — |
+
+### Tested on
+
+| Feature | Hardware | Eden |
+| --- | --- | --- |
+| A too-large mod file is refused and the stock file shows. | No | Yes |
+| The same for a file the game stores uncompressed. | No | Yes |
+| A stream file that grew is refused. | No | No |
+| The refusal is recorded in `replace-errors.log`. | No | Yes |
+| Another plugin reads `arcrop_refuses_cut_files`. | No | Yes |
+| Boot to Training with mods loaded | No | Yes |
+
+“No” means the release records no separate test for that feature.
+
+### Known limits
+
+- A refused mod file does not show in the game. `replace-errors.log` names it by its path hash with both sizes.
+- A refused file that a mod adds to the game has no stock file to fall back to.
+- A read error in the middle of a mod file can still leave a mixed file. It is recorded as `read_error`.
+- [Mod setup](https://github.com/Raytwo/ARCropolis/wiki/Overview-(Getting-started)).
+
+## Older releases
+
 **ARCropolis v4.1.1-patched.3** (2026-11-13) for Smash players loading mods through Skyline. [Download](https://git.syntaxbyexample.com/intpa/ARCropolis/releases/tag/v4.1.1-patched.3).
 
 This fork of [ARCropolis 4.1.1](https://github.com/Raytwo/ARCropolis) rebuilds invalid mod caches.
@@ -68,8 +128,6 @@ This fork of [ARCropolis 4.1.1](https://github.com/Raytwo/ARCropolis) rebuilds i
 ### Known limits
 
 The release covers mod-cache handling. [Mod setup](https://github.com/Raytwo/ARCropolis/wiki/Overview-(Getting-started)).
-
-## Older releases
 
 **ARCropolis v4.1.1-patched.2** (2026-11-07) for Smash players loading mods through Skyline. [Download](https://git.syntaxbyexample.com/intpa/ARCropolis/releases/tag/v4.1.1-patched.2).
 
