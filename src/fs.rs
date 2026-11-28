@@ -283,14 +283,8 @@ impl CachedFilesystem {
 
     // Subtracts the amount of bytes remanining from the current load.
     // This prevents multiloads on the same file
-    pub fn sub_remaining_bytes(&mut self, count: usize) -> Option<Hash40> {
-        if count >= self.bytes_remaining {
-            self.bytes_remaining = 0;
-            self.get_incoming()
-        } else {
-            self.bytes_remaining -= count;
-            None
-        }
+    pub fn sub_remaining_bytes(&mut self, count: usize) -> (usize, Option<Hash40>) {
+        replacement::stock_chunk::chunk(&mut self.incoming_load, &mut self.bytes_remaining, count)
     }
 
     pub fn patch_files(&mut self) {
@@ -639,12 +633,12 @@ impl GlobalFilesystem {
         }
     }
 
-    pub fn sub_remaining_bytes(&mut self, count: usize) -> Option<Hash40> {
+    pub fn sub_remaining_bytes(&mut self, count: usize) -> (usize, Option<Hash40>) {
         match self {
             Self::Initialized(fs) => fs.sub_remaining_bytes(count),
             _ => {
                 error!("Cannot subtract reamining bytes because the filesystem is not initialized!");
-                None
+                (count, None)
             },
         }
     }

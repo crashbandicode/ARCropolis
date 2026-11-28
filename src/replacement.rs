@@ -12,6 +12,7 @@ pub(crate) mod replace_error;
 #[cfg(target_os = "switch")]
 mod replace_error_log;
 mod stream;
+pub(crate) mod stock_chunk;
 mod threads;
 mod uncompressed;
 pub mod unshare;

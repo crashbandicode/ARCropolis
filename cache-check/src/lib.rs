@@ -12,6 +12,10 @@ pub mod bufstate;
 #[path = "../../src/replacement/replace_error.rs"]
 pub mod replace_error;
 
+#[cfg(test)]
+#[path = "../../src/replacement/stock_chunk.rs"]
+mod stock_chunk;
+
 #[test]
 fn the_failure_writer_never_allocates_or_panics_by_source() {
     let source = include_str!("../../src/replacement/replace_error_log.rs");
