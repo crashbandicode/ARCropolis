@@ -117,9 +117,17 @@ pub fn handle_file_replace(hash: Hash40) {
         )
     };
 
+    let mut head = [0u8; 0xb0];
+    let saved = buffer.len().min(head.len());
+    head[..saved].copy_from_slice(&buffer[..saved]);
+
     if let Some(size) = fs.load_into(hash, buffer) {
         if arc.get_file_paths()[filepath_index].ext.hash40() == Hash40::from("nutexb") {
-            super::stock_chunk::place_footer(buffer, size, &[]);
+            if !super::stock_chunk::place_footer(buffer, size, &head[..saved]) {
+                warn!("Kept the game's file for '{}' ({:#x}): the replacement holds {:#x} bytes, less than a texture footer.", hashes::find(hash), hash.0, size);
+                super::record_replace_failure(Kind::Other, hash.0, 0xb0, size as u64);
+                return;
+            }
         } else if file_info.flags.unshared_nus3bank() {
             static GRP_BYTES: &[u8] = &[0x47, 0x52, 0x50, 0x20];
             if let Some(id) = fs.get_bank_id(hash) {
