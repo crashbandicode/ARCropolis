@@ -4,8 +4,8 @@ use std::ffi::CString;
 use std::sync::{LazyLock, RwLock};
 
 
-pub mod lua;
-use crate::lua::lua::{lua_state, luaL_Reg, luaL_Reg_container};
+pub mod state;
+use crate::lua::state::{lua_state, luaL_Reg, luaL_Reg_container};
 use crate::offsets;
 
 static LUA_MENU_MANAGERS: LazyLock<RwLock<HashMap<&'static str, Vec<luaL_Reg_container>>>> = LazyLock::new(|| RwLock::new(HashMap::new()));
