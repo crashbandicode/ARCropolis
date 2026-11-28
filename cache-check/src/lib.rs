@@ -64,8 +64,23 @@ pub mod utils {
     pub mod paths {
         use std::path::PathBuf;
 
-        pub fn cache() -> PathBuf {
-            PathBuf::from("sd:/unused")
+        /// Stands in for the main crate's UTF-8 path: a joined value converts into a `PathBuf`, as there.
+        pub struct CachePath(PathBuf);
+
+        impl CachePath {
+            pub fn join(&self, name: &str) -> CachePath {
+                CachePath(self.0.join(name))
+            }
+        }
+
+        impl From<CachePath> for PathBuf {
+            fn from(path: CachePath) -> PathBuf {
+                path.0
+            }
+        }
+
+        pub fn cache() -> CachePath {
+            CachePath(PathBuf::from("sd:/unused"))
         }
     }
 }
