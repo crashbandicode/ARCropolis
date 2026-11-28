@@ -29,8 +29,13 @@ pub fn file_into(file: &mut std::fs::File, buffer: &mut [u8]) -> Result<usize, M
 }
 
 /// Bytes offered to the game when returning a whole external stream path.
-pub(super) fn stream_size(_path: &std::path::Path, advertised: usize) -> Result<usize, ModFsError> {
-    Ok(advertised)
+pub(super) fn stream_size(path: &std::path::Path, advertised: usize) -> Result<usize, ModFsError> {
+    let actual = std::fs::metadata(path)?.len();
+    if actual > advertised as u64 {
+        Err(ModFsError::BufferTooSmall { needed: actual as usize, available: advertised })
+    } else {
+        Ok(actual as usize)
+    }
 }
 
 pub fn copy_into(bytes: &[u8], buffer: &mut [u8]) -> Result<usize, ModFsError> {
