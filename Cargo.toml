@@ -89,4 +89,4 @@ debug = 1
 opt-level = 3
 
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("switch"))'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("switch"))', 'cfg(arcrop_host_harness)'] }
