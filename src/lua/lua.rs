@@ -163,7 +163,7 @@ impl LuaEnumBuilder {
 
     pub fn declare_namespace(&mut self, lua_state: Option<&mut lua_state>, name: impl AsRef<str>) -> *mut std::os::raw::c_char {
         let raw = CString::new(name.as_ref())
-            .expect(&format!("Failed to make CString from {}!", name.as_ref()))
+            .unwrap_or_else(|e| panic!("Failed to make CString from {}!: {:?}", name.as_ref(), e))
             .into_raw();
         unsafe {
             declare_namespace(self, lua_state, raw as _, -3);
@@ -314,7 +314,7 @@ impl lua_state {
     pub fn add_menu_manager(&mut self, name: impl AsRef<str>, registry: &[luaL_Reg]) {
         unsafe {
             // Replicates the code used by the game to insert a new lua singleton
-            let normal = format!("{}", name.as_ref());
+            let normal = name.as_ref().to_string();
             let metatable = format!("Metatable{}", name.as_ref());
             self.new_metatable(&metatable);
 
