@@ -253,7 +253,7 @@ impl CachedFilesystem {
     }
 
     // Sets the incoming file to be loaded
-    pub fn set_incoming(&mut self, hash: Option<Hash40>) {
+    pub fn set_incoming(&mut self, hash: Option<Hash40>, archive_bytes: usize) {
         if let Some(hash) = self.incoming_load.take() {
             debug!(
                 "Removing file '{}' ({:#x}) from incoming load before using it.",
@@ -262,11 +262,7 @@ impl CachedFilesystem {
             );
         }
         self.incoming_load = hash;
-        if let Some(hash) = hash {
-            self.bytes_remaining = self.size_for_hash(hash).unwrap_or(0);
-        } else {
-            self.bytes_remaining = 0;
-        }
+        self.bytes_remaining = archive_bytes;
     }
 
     fn size_for_hash(&self, hash: Hash40) -> Option<usize> {
@@ -625,9 +621,9 @@ impl GlobalFilesystem {
         }
     }
 
-    pub fn set_incoming(&mut self, hash: Option<Hash40>) {
+    pub fn set_incoming(&mut self, hash: Option<Hash40>, archive_bytes: usize) {
         match self {
-            Self::Initialized(fs) => fs.set_incoming(hash),
+            Self::Initialized(fs) => fs.set_incoming(hash, archive_bytes),
             _ if let Some(hash) = hash => error!("Cannot set the incoming load to '{}' ({:#x}) because the filesystem is not initialized!", hashes::find(hash), hash.0),
             _ => error!("Cannot null out the incoming load because the filesystem is not initialized!")
         }
