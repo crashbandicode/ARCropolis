@@ -363,6 +363,15 @@ pub fn read_into(entry: &PatchedEntry, buffer: &mut [u8]) -> Result<usize, ModFs
         });
     }
     let mut file = open_payload(entry)?;
+    let held = file.metadata()?.len().saturating_sub(HEADER_LEN as u64);
+    if held < entry.len as u64 {
+        return Err(ModFsError::Handler(format!(
+            "patched blob {} holds {:#x} bytes but its header says {:#x}",
+            entry.path.display(),
+            held,
+            entry.len
+        )));
+    }
     file.read_exact(&mut buffer[..entry.len])?;
     Ok(entry.len)
 }
