@@ -1,4 +1,7 @@
-use arcropolis_cache_check::replace_error::{self, Kind, LINE_MAX};
+// Compiled here as test code: the formatter exists only on the Switch and in tests.
+#[path = "../../src/replacement/replace_error.rs"]
+mod replace_error;
+use replace_error::{Kind, LINE_MAX};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
