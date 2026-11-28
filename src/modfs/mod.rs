@@ -1,6 +1,5 @@
 use std::{
     collections::HashSet,
-    io::Read,
     path::{Path, PathBuf},
 };
 
@@ -9,6 +8,7 @@ use smash_arc::{ArcLookup, Hash40, LookupError, Region};
 use thiserror::Error;
 
 pub mod discovery;
+mod fill;
 pub mod handlers;
 pub mod patch;
 pub mod patched;
@@ -248,7 +248,7 @@ impl ModFs {
                 let result = Self::invoke_virtual(hash, entry);
                 chain.release();
                 match result {
-                    Ok(Some(bytes)) => return copy_into(&bytes, buffer),
+                    Ok(Some(bytes)) => return fill::copy_into(&bytes, buffer),
                     Ok(None) => {},
                     Err(e) => return Err(e),
                 }
@@ -277,13 +277,13 @@ impl ModFs {
 
         if self.handlers.handlers_for_hash(hash).is_empty() {
             if let Some((local, entry)) = self.patch.entry_for_hash(hash) {
-                let file = std::fs::File::open(entry.full_path(local))?;
-                return stream_into(file, buffer, entry.size);
+                let mut file = std::fs::File::open(entry.full_path(local))?;
+                return fill::file_into(&mut file, buffer);
             }
         }
 
         let bytes = self.read_base(hash)?;
-        copy_into(&bytes, buffer)
+        fill::copy_into(&bytes, buffer)
     }
 
     fn invoke_virtual(hash: Hash40, entry: &VirtualEntry) -> Result<Option<Vec<u8>>, ModFsError> {
@@ -503,37 +503,4 @@ impl ModFs {
         let (local, entry) = self.patch.entry_for_hash(hash)?;
         Some((entry.full_path(local), entry.size))
     }
-}
-
-fn stream_into(mut file: std::fs::File, buffer: &mut [u8], needed: usize) -> Result<usize, ModFsError> {
-    let mut read = 0;
-    loop {
-        if read == buffer.len() {
-            // Buffer is full, anything left in the file means it doesn't fit
-            let mut probe = [0u8; 1];
-            if file.read(&mut probe)? == 0 {
-                return Ok(read);
-            }
-            return Err(ModFsError::BufferTooSmall {
-                needed,
-                available: buffer.len(),
-            });
-        }
-        let n = file.read(&mut buffer[read..])?;
-        if n == 0 {
-            return Ok(read);
-        }
-        read += n;
-    }
-}
-
-fn copy_into(bytes: &[u8], buffer: &mut [u8]) -> Result<usize, ModFsError> {
-    if bytes.len() > buffer.len() {
-        return Err(ModFsError::BufferTooSmall {
-            needed: bytes.len(),
-            available: buffer.len(),
-        });
-    }
-    buffer[..bytes.len()].copy_from_slice(bytes);
-    Ok(bytes.len())
 }
