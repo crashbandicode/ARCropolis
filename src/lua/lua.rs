@@ -128,28 +128,28 @@ pub struct LuaEnumBuilder {
 #[allow(dead_code)]
 #[repr(i32)]
 pub enum LuaTagType {
-    NilType = 0x0,
-    BoolType = 0x1,
-    LightUserDataType = 0x2,
-    NumberType = 0x3,
-    StringType = 0x4,
-    TableType = 0x5,
-    FunctionType = 0x6,
-    UserDataType = 0x7,
-    ThreadType = 0x8,
-    IntType = 0x13,
-    LongStringType = 0x14,
-    LightCFunctionType = 0x16,
-    CClosureType = 0x26,
-    CollectableNilType = 0x40,
-    CollectableBoolType = 0x41,
-    CollectableLightUserDataType = 0x42,
-    CollectableNumberType = 0x43,
-    CollectableStringType = 0x44,
-    CollectableTableType = 0x45,
-    CollectableFunctionType = 0x46,
-    CollectableUserDataType = 0x47,
-    CollectableThreadType = 0x48,
+    Nil = 0x0,
+    Bool = 0x1,
+    LightUserData = 0x2,
+    Number = 0x3,
+    String = 0x4,
+    Table = 0x5,
+    Function = 0x6,
+    UserData = 0x7,
+    Thread = 0x8,
+    Int = 0x13,
+    LongString = 0x14,
+    LightCFunction = 0x16,
+    CClosure = 0x26,
+    CollectableNil = 0x40,
+    CollectableBool = 0x41,
+    CollectableLightUserData = 0x42,
+    CollectableNumber = 0x43,
+    CollectableString = 0x44,
+    CollectableTable = 0x45,
+    CollectableFunction = 0x46,
+    CollectableUserData = 0x47,
+    CollectableThread = 0x48,
 }
 
 impl LuaEnumBuilder {
@@ -269,7 +269,7 @@ impl lua_state {
 
     pub fn push_integer(&mut self, int: u64) {
         unsafe {
-            (*self.top_ptr).tt = LuaTagType::IntType as _;
+            (*self.top_ptr).tt = LuaTagType::Int as _;
             (*self.top_ptr).udata = int;
         }
         self.increment_top_address();
@@ -277,7 +277,7 @@ impl lua_state {
 
     pub fn push_number(&mut self, float: f32) {
         unsafe {
-            (*self.top_ptr).tt = LuaTagType::NumberType as _;
+            (*self.top_ptr).tt = LuaTagType::Number as _;
             // We need to get udata as a mutable pointer to a f32, so we first get the pointer of the udata as a *const u64
             // since the compiler won't allow us to directly cast it into a *mut f32 pointer, then we dereference the f32 pointer and give it
             // our own float.
@@ -297,7 +297,7 @@ impl lua_state {
 
     pub fn push_bool(&mut self, state: bool) {
         unsafe {
-            (*self.top_ptr).tt = LuaTagType::BoolType as _;
+            (*self.top_ptr).tt = LuaTagType::Bool as _;
             // Same logic as the number type, where we need the udata as a pointer to a specific type, then give it our value
             *((&((*self.top_ptr).udata) as *const u64) as *mut u32) = state as _;
         }
@@ -306,7 +306,7 @@ impl lua_state {
 
     pub fn push_nil(&mut self) {
         unsafe {
-            (*self.top_ptr).tt = LuaTagType::NilType as _;
+            (*self.top_ptr).tt = LuaTagType::Nil as _;
         }
         self.increment_top_address();
     }
@@ -339,7 +339,7 @@ impl lua_state {
 
             let mut top = self.get_current_top();
             top.udata = tbl_ptr as u64;
-            top.tt = LuaTagType::CollectableTableType as _;
+            top.tt = LuaTagType::CollectableTable as _;
 
             self.update_current_top(&top);
             self.increment_top_address();
