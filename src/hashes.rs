@@ -44,9 +44,7 @@ pub fn add<S: AsRef<str>>(new_hash: S) {
     let new_hash = new_hash.as_ref();
     let key = Hash40::from(new_hash);
     let mut hashes = HASHES.write().unwrap();
-    if !hashes.contains_key(&key) {
-        hashes.insert(key, string_to_static_str(new_hash.to_string()));
-    }
+    hashes.entry(key).or_insert_with(|| string_to_static_str(new_hash.to_string()));
 }
 
 pub fn init() {
