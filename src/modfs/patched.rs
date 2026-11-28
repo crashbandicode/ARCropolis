@@ -408,7 +408,7 @@ mod tests {
 
     #[test]
     fn blob_names_round_trip() {
-        let hash = Hash40(0x00ab_cdef_12);
+        let hash = Hash40(0x00_abcd_ef12);
         assert_eq!(blob_name(hash), "00abcdef12.bin");
         assert_eq!(parse_blob_name(&blob_name(hash)), Some(hash));
     }

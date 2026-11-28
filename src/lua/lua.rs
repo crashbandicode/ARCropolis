@@ -30,7 +30,7 @@ fn lua_setmetatable(lua_state: &mut lua_state, obj_idx: i32);
 #[from_offset(0x38f4440)]
 fn lua_tonumberx(lua_state: &mut lua_state, idx: i32, unk: *const u64) -> f32;
 
-#[from_offset(0x38f45B0)]
+#[from_offset(0x38f45b0)]
 fn lua_tointegerx(lua_state: &mut lua_state, idx: i32, unk: *const u64) -> u64;
 
 #[from_offset(0x38f4730)]
