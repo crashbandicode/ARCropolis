@@ -33,7 +33,7 @@ mod tests {
             let before = stock(49_648);
             let mut buffer = before.clone();
             buffer[..size].fill(0xee);
-            assert!(!place_footer(&mut buffer, size, &before[..0xb0]), "size {size:#x}");
+            assert!(!place_footer(&mut buffer, size, &before[..0xb0]), "size {:#x}", size);
             assert_eq!(buffer, before, "size {size:#x}");
         }
     }
@@ -43,7 +43,7 @@ mod tests {
         for short in [1, 0xaf] {
             let mut buffer = stock(0x400);
             let file = buffer[..0x400 - short].to_vec();
-            assert!(place_footer(&mut buffer, file.len(), &file[..0xb0]), "short {short:#x}");
+            assert!(place_footer(&mut buffer, file.len(), &file[..0xb0]), "short {:#x}", short);
             assert_eq!(buffer[0x400 - 0xb0..], file[file.len() - 0xb0..], "short {short:#x}");
         }
     }
