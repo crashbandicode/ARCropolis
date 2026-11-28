@@ -1,4 +1,4 @@
-use crate::lua::lua::{lua_state, luaL_Reg_container, luaL_Reg_from_api};
+use crate::lua::state::{lua_state, luaL_Reg_container, luaL_Reg_from_api};
 use std::ffi::CString;
 
 #[no_mangle]
