@@ -4,7 +4,7 @@ use std::ffi::CString;
 use std::sync::{LazyLock, RwLock};
 
 
-pub mod state;
+#[path = "lua.rs"] pub mod state; // the file keeps its name: panic locations still read src/lua/lua.rs
 use crate::lua::state::{lua_state, luaL_Reg, luaL_Reg_container};
 use crate::offsets;
 
