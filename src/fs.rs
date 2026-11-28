@@ -12,7 +12,7 @@ use smash_arc::{ArcLookup, Hash40, LoadedArc, LoadedSearchSection};
 
 use crate::{
     api, get_path_from_hash, hashes,
-    replacement::{self, LoadedArcEx, SearchEx},
+    replacement::{self, replace_error::Kind as ReplaceFailure, LoadedArcEx, SearchEx},
     resource, PathExtension,
 };
 
@@ -240,17 +240,20 @@ impl CachedFilesystem {
                     hashes::find(hash),
                     hash.0
                 );
+                replacement::record_replace_failure(ReplaceFailure::TooLong, hash.0, needed as u64, available as u64);
                 None
             },
             Err(e) => {
                 debug!("Failed to load '{}' ({:#x}): {:?}", hashes::find(hash), hash.0, e);
+                let kind = if matches!(e, crate::modfs::ModFsError::Io(_)) { ReplaceFailure::ReadError } else { ReplaceFailure::Other };
+                replacement::record_replace_failure(kind, hash.0, 0, buffer.len() as u64);
                 None
             },
         }
     }
 
     // Sets the incoming file to be loaded
-    pub fn set_incoming(&mut self, hash: Option<Hash40>) {
+    pub fn set_incoming(&mut self, hash: Option<Hash40>, archive_bytes: usize) {
         if let Some(hash) = self.incoming_load.take() {
             debug!(
                 "Removing file '{}' ({:#x}) from incoming load before using it.",
@@ -259,11 +262,7 @@ impl CachedFilesystem {
             );
         }
         self.incoming_load = hash;
-        if let Some(hash) = hash {
-            self.bytes_remaining = self.size_for_hash(hash).unwrap_or(0);
-        } else {
-            self.bytes_remaining = 0;
-        }
+        self.bytes_remaining = archive_bytes;
     }
 
     fn size_for_hash(&self, hash: Hash40) -> Option<usize> {
@@ -280,14 +279,8 @@ impl CachedFilesystem {
 
     // Subtracts the amount of bytes remanining from the current load.
     // This prevents multiloads on the same file
-    pub fn sub_remaining_bytes(&mut self, count: usize) -> Option<Hash40> {
-        if count >= self.bytes_remaining {
-            self.bytes_remaining = 0;
-            self.get_incoming()
-        } else {
-            self.bytes_remaining -= count;
-            None
-        }
+    pub fn sub_remaining_bytes(&mut self, count: usize) -> (usize, Option<Hash40>) {
+        replacement::stock_chunk::chunk(&mut self.incoming_load, &mut self.bytes_remaining, count)
     }
 
     pub fn patch_files(&mut self) {
@@ -608,6 +601,7 @@ impl GlobalFilesystem {
                     hashes::find(hash),
                     hash.0
                 );
+                replacement::record_replace_failure(ReplaceFailure::Other, hash.0, 0, buffer.len() as u64);
                 None
             },
         }
@@ -627,20 +621,20 @@ impl GlobalFilesystem {
         }
     }
 
-    pub fn set_incoming(&mut self, hash: Option<Hash40>) {
+    pub fn set_incoming(&mut self, hash: Option<Hash40>, archive_bytes: usize) {
         match self {
-            Self::Initialized(fs) => fs.set_incoming(hash),
+            Self::Initialized(fs) => fs.set_incoming(hash, archive_bytes),
             _ if let Some(hash) = hash => error!("Cannot set the incoming load to '{}' ({:#x}) because the filesystem is not initialized!", hashes::find(hash), hash.0),
             _ => error!("Cannot null out the incoming load because the filesystem is not initialized!")
         }
     }
 
-    pub fn sub_remaining_bytes(&mut self, count: usize) -> Option<Hash40> {
+    pub fn sub_remaining_bytes(&mut self, count: usize) -> (usize, Option<Hash40>) {
         match self {
             Self::Initialized(fs) => fs.sub_remaining_bytes(count),
             _ => {
                 error!("Cannot subtract reamining bytes because the filesystem is not initialized!");
-                None
+                (count, None)
             },
         }
     }

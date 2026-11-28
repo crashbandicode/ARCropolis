@@ -2,7 +2,7 @@ use owo_colors::OwoColorize;
 use skyline::{hook, hooks::InlineCtx};
 use smash_arc::{ArcLookup, Hash40};
 
-use super::{plain_index, FileInfoFlagsExt, NO_CHILD};
+use super::{plain_index, replace_error::Kind, FileInfoFlagsExt, NO_CHILD};
 use crate::{
     hashes, offsets, reg_w, reg_x,
     resource::{self, InflateFile, LoadInfo, LoadType},
@@ -20,6 +20,9 @@ fn inflate_incoming(ctx: &InlineCtx) {
     let file_path = &arc.get_file_paths()[file_info.file_path_index];
     let path_hash = file_path.path.hash40();
 
+    #[cfg(all(target_os = "switch", feature = "inflate-diag"))]
+    super::bufdiag::note_file(path_hash.0);
+
     debug!(
         target: "no-mod-path",
         "[ResInflateThread::inflate_incoming | #{:#08X} | Type: {} | {:>3} / {:>3}] Incoming '{}'",
@@ -34,9 +37,11 @@ fn inflate_incoming(ctx: &InlineCtx) {
 
     if fs.has_local(path_hash) {
         debug!("Added file '{}' to the queue.", hashes::find(path_hash).yellow());
-        fs.set_incoming(Some(path_hash));
+        // Size raising changes decomp_size, not the number of stock bytes in the archive.
+        let stock = arc.get_file_data(file_info, config::region()).comp_size;
+        fs.set_incoming(Some(path_hash), stock as usize);
     } else {
-        fs.set_incoming(None);
+        fs.set_incoming(None, 0);
     }
 }
 
@@ -48,6 +53,8 @@ fn inflate_dir_file(arg: u64, out_decomp_data: &mut InflateFile, comp_data: &Inf
         out_decomp_data.len()
     );
 
+    #[cfg(all(target_os = "switch", feature = "inflate-diag"))]
+    super::bufdiag::observe(out_decomp_data);
     let result = call_original!(arg, out_decomp_data, comp_data);
 
     if result == 0x0 {
@@ -69,6 +76,7 @@ pub fn handle_file_replace(hash: Hash40) {
         Ok(info) => info,
         Err(_) => {
             error!("Failed to find file info for '{}' ({:#x}) when replacing.", hashes::find(hash), hash.0);
+            super::record_replace_failure(Kind::Lookup, hash.0, 0, 0);
             return;
         },
     };
@@ -96,6 +104,7 @@ pub fn handle_file_replace(hash: Hash40) {
             filepath_index,
             file_info_indice_index
         );
+        super::record_replace_failure(Kind::NoBuffer, hash.0, 0, 0);
         return;
     }
 
@@ -199,5 +208,7 @@ fn res_loop_common() {
 }
 
 pub fn install() {
+    #[cfg(all(target_os = "switch", feature = "inflate-diag"))]
+    super::bufdiag::init();
     skyline::install_hooks!(inflate_incoming, inflate_dir_file, res_loop_start, res_loop_refresh);
 }

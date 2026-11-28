@@ -6,6 +6,60 @@ mod lutkey;
 #[path = "../../src/replacement/indexmask.rs"]
 mod indexmask;
 
+#[path = "../../src/replacement/bufstate.rs"]
+pub mod bufstate;
+
+#[path = "../../src/replacement/replace_error.rs"]
+pub mod replace_error;
+
+#[cfg(test)]
+#[path = "../../src/replacement/stock_chunk.rs"]
+mod stock_chunk;
+
+#[test]
+fn the_failure_writer_never_allocates_or_panics_by_source() {
+    let source = include_str!("../../src/replacement/replace_error_log.rs");
+    for forbidden in ["String", "format!", "Vec", "Box", "std::fs", "unwrap(", "expect(",
+        "error!", "warn!", "info!", "debug!", "trace!", "log!"] {
+        assert!(!source.contains(forbidden), "found {}", forbidden);
+    }
+}
+
+#[test]
+fn the_guarantee_export_is_declared_with_the_fix() {
+    let source = include_str!("../../src/modfs/fill.rs");
+    assert_eq!(source.matches("#[no_mangle]\npub extern \"C\" fn arcrop_refuses_cut_files() -> u32 {").count(), 1);
+    assert!(source.contains("pub fn exact_into"));
+}
+
+#[test]
+fn observer_never_consumes_or_allocates() {
+    let source = include_str!("../../src/replacement/bufdiag.rs");
+    let start = source.find("pub fn init()").unwrap();
+    let open = start + source[start..].find('{').unwrap();
+    let mut depth = 0;
+    let mut end = open;
+    for (offset, byte) in source.as_bytes()[open..].iter().enumerate() {
+        match byte {
+            b'{' => depth += 1,
+            b'}' => {
+                depth -= 1;
+                if depth == 0 {
+                    end = open + offset + 1;
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let outside = [&source[..start], &source[end..]].concat();
+    for forbidden in ["get_incoming", "String", "format!", "Vec", "Box", "std::fs::File", "OpenOptions", "unwrap(", "expect("] {
+        assert!(!outside.contains(forbidden), "found {}", forbidden);
+    }
+    let threads = include_str!("../../src/replacement/threads.rs");
+    assert_eq!(threads.matches("call_original!(arg, out_decomp_data, comp_data)").count(), 1);
+}
+
 pub mod utils {
     pub mod paths {
         use std::path::PathBuf;
@@ -28,6 +82,10 @@ pub mod modfs {
         fn from(error: std::io::Error) -> Self {
             ModFsError::Io(error)
         }
+    }
+
+    pub mod fill {
+        include!("../../src/modfs/fill.rs");
     }
 
     pub mod patched {

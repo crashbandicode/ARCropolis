@@ -363,6 +363,15 @@ pub fn read_into(entry: &PatchedEntry, buffer: &mut [u8]) -> Result<usize, ModFs
         });
     }
     let mut file = open_payload(entry)?;
+    let held = file.metadata()?.len().saturating_sub(HEADER_LEN as u64);
+    if held != entry.len as u64 {
+        return Err(ModFsError::Handler(format!(
+            "patched blob {} holds {:#x} bytes but its header says {:#x}",
+            entry.path.display(),
+            held,
+            entry.len
+        )));
+    }
     file.read_exact(&mut buffer[..entry.len])?;
     Ok(entry.len)
 }
@@ -521,6 +530,43 @@ mod tests {
         assert!(read_into(&indexed, &mut buffer).is_err());
         DIR_OVERRIDE.with(|slot| *slot.borrow_mut() = None);
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_short_blob_leaves_the_buffer_untouched() {
+        struct TempDir(PathBuf);
+        impl Drop for TempDir {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let root = TempDir(std::env::temp_dir().join(format!("arcrop-short-{}", std::process::id())));
+        std::fs::create_dir_all(&root.0).unwrap();
+        DIR_OVERRIDE.with(|slot| *slot.borrow_mut() = Some(root.0.clone()));
+        let entry = write(Hash40(0x1234), 1, &[1; 16]).unwrap();
+        std::fs::OpenOptions::new().write(true).open(&entry.path).unwrap()
+            .set_len((HEADER_LEN + 1) as u64).unwrap();
+        let mut buffer = [0xaa; 32];
+        assert!(read_into(&entry, &mut buffer).is_err());
+        assert_eq!(buffer, [0xaa; 32]);
+        DIR_OVERRIDE.with(|slot| *slot.borrow_mut() = None);
+    }
+
+    #[test]
+    fn an_overlong_blob_is_not_served_as_a_complete_prefix() {
+        let root = std::env::temp_dir().join(format!("arcrop-long-blob-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        DIR_OVERRIDE.with(|slot| *slot.borrow_mut() = Some(root.clone()));
+        let entry = write(Hash40(0xbb11), 9, b"mod").unwrap();
+        let mut file = std::fs::OpenOptions::new().append(true).open(&entry.path).unwrap();
+        file.write_all(b"extended").unwrap();
+        drop(file);
+        let mut dst = [0xaa; 3];
+        let result = read_into(&entry, &mut dst);
+        DIR_OVERRIDE.with(|slot| *slot.borrow_mut() = None);
+        std::fs::remove_dir_all(root).unwrap();
+        assert!(result.is_err(), "a changed blob must fall back, not return its old prefix");
+        assert_eq!(dst, [0xaa; 3]);
     }
 
     #[test]
