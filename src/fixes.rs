@@ -76,7 +76,7 @@ fn install_added_color_patches() {
         let (offset, value) = entry;
         Patch::in_text(*offset)
             .data(*value)
-            .expect(&format!("Failed to run Aegis Patch! Offset: {:#x} - Data: {:#x}", offset, value));
+            .unwrap_or_else(|e| panic!("Failed to run Aegis Patch! Offset: {:#x} - Data: {:#x}: {:?}", offset, value, e));
     }
 }
 
