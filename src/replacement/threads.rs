@@ -119,10 +119,7 @@ pub fn handle_file_replace(hash: Hash40) {
 
     if let Some(size) = fs.load_into(hash, buffer) {
         if arc.get_file_paths()[filepath_index].ext.hash40() == Hash40::from("nutexb") {
-            if size < decompressed_size as usize {
-                let (contents, footer) = buffer.split_at_mut((decompressed_size - 0xb0) as usize);
-                footer.copy_from_slice(&contents[(size - 0xb0)..size]);
-            }
+            super::stock_chunk::place_footer(buffer, size, &[]);
         } else if file_info.flags.unshared_nus3bank() {
             static GRP_BYTES: &[u8] = &[0x47, 0x52, 0x50, 0x20];
             if let Some(id) = fs.get_bank_id(hash) {
