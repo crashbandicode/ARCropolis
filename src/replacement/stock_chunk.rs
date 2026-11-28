@@ -52,6 +52,7 @@ mod tests {
     fn a_valid_footer_moves_to_the_end_and_a_full_buffer_stays() {
         let before = stock(0x400);
         let mut buffer = before.clone();
+        buffer[0x400 - 0xb0..].fill(0);
         assert!(place_footer(&mut buffer, 0x200, &before[..0xb0]));
         assert_eq!(buffer[0x400 - 0xb0..], before[0x200 - 0xb0..0x200]);
         assert_eq!(buffer[..0x400 - 0xb0], before[..0x400 - 0xb0]);
