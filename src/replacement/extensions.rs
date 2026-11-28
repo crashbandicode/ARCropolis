@@ -406,7 +406,7 @@ impl LoadedArcEx for LoadedArc {
                 dir_infos_vec[dir_idx] = dir_info;
 
                 // Reserve space at the end of the folder_children_hashes vector for our new children.
-                let reserved_hashes: Vec<HashToIndex> = std::iter::repeat(HashToIndex::new()).take(info.children.len()).collect();
+                let reserved_hashes: Vec<HashToIndex> = std::iter::repeat_n(HashToIndex::new(), info.children.len()).collect();
                 folder_children_hashes.extend_from_slice(&reserved_hashes);
 
                 add_children_to_dir_info(&dir_info_cache, &mut dir_infos_vec, &mut folder_children_hashes, &dir_info, info, &ctx.inter_dirs);
@@ -417,7 +417,7 @@ impl LoadedArcEx for LoadedArc {
                 dir_infos_vec[dir_idx] = dir_info;
 
                 // Reserve space at the end of the folder_children_hashes vector for our new children.
-                let reserved_hashes: Vec<HashToIndex> = std::iter::repeat(HashToIndex::new()).take(info.children.len()).collect();
+                let reserved_hashes: Vec<HashToIndex> = std::iter::repeat_n(HashToIndex::new(), info.children.len()).collect();
                 folder_children_hashes.extend_from_slice(&reserved_hashes);
 
                 add_children_to_dir_info(&dir_info_cache, &mut dir_infos_vec, &mut folder_children_hashes, &dir_info, info, &ctx.inter_dirs);
@@ -449,9 +449,7 @@ impl LoadedArcEx for LoadedArc {
 
                     dir_infos_vec[child_idx] = child_dir_info;
 
-                    let reserved_dirs: Vec<HashToIndex> = std::iter::repeat(HashToIndex::new())
-                        .take(child_inter_dir.children.len() as usize)
-                        .collect();
+                    let reserved_dirs: Vec<HashToIndex> = std::iter::repeat_n(HashToIndex::new(), child_inter_dir.children.len()).collect();
                     folder_children_hashes.extend_from_slice(&reserved_dirs);
                     add_children_to_dir_info(cache, dir_infos_vec, folder_children_hashes, &child_dir_info, child_inter_dir, inter_dirs);
                 }
