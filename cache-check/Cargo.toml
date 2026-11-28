@@ -6,3 +6,6 @@ publish = false
 
 [dependencies]
 smash-arc = { version = "0.6.0", default-features = false, features = ["dir-listing", "smash-runtime", "rust-zstd", "serialize"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("switch"))'] }
