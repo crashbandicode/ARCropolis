@@ -1,4 +1,6 @@
+#[cfg(any(target_os = "switch", test))]
 pub const LINE_MAX: usize = 160;
+#[cfg(any(target_os = "switch", test))]
 pub const LOG_CAP: u64 = 16 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -10,6 +12,7 @@ pub enum Kind {
     Other,
 }
 
+#[cfg(any(target_os = "switch", test))]
 impl Kind {
     pub const fn name(self) -> &'static str {
         match self {
@@ -22,11 +25,13 @@ impl Kind {
     }
 }
 
+#[cfg(any(target_os = "switch", test))]
 struct Cursor<'a> {
     out: &'a mut [u8],
     len: usize,
 }
 
+#[cfg(any(target_os = "switch", test))]
 impl core::fmt::Write for Cursor<'_> {
     fn write_str(&mut self, text: &str) -> core::fmt::Result {
         let end = self.len.checked_add(text.len()).ok_or(core::fmt::Error)?;
@@ -38,6 +43,7 @@ impl core::fmt::Write for Cursor<'_> {
 
 /// `tick=<decimal> replace_failed kind=<name> hash=0x<hex> needed=0x<hex> available=0x<hex>\n`; returns its length.
 /// Every value fits `LINE_MAX` (the widest line is tested).
+#[cfg(any(target_os = "switch", test))]
 pub fn line(out: &mut [u8; LINE_MAX], tick: u64, kind: Kind, hash: u64, needed: u64, available: u64) -> usize {
     use core::fmt::Write;
     let mut cursor = Cursor { out, len: 0 };
@@ -49,6 +55,7 @@ pub fn line(out: &mut [u8; LINE_MAX], tick: u64, kind: Kind, hash: u64, needed: 
 }
 
 /// Whether `len` more bytes still fit under `cap` at `offset`.
+#[cfg(any(target_os = "switch", test))]
 pub fn admit(offset: u64, len: u64, cap: u64) -> bool {
     offset.checked_add(len).is_some_and(|end| end <= cap)
 }
