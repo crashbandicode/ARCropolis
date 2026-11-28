@@ -332,15 +332,13 @@ fn classify_local_path(comps: &[&str]) -> Option<CostumeClone> {
         return None;
     }
     let comps = match comps.last() {
-        Some(last) if last.is_empty() => &comps[..comps.len() - 1],
+        Some(&"") => &comps[..comps.len() - 1],
         _ => comps,
     };
 
     let fighter = comps[1].to_string();
 
-    let Some((slot_idx, slot_str)) = find_slot(comps) else {
-        return None;
-    };
+    let (slot_idx, slot_str) = find_slot(comps)?;
 
     let subtype = match comps.get(2)? {
         &"model" | &"motion" | &"sound" | &"effect" | &"param" => CostumeSubtype::Main,
@@ -382,7 +380,7 @@ fn is_noncanonical_slot(s: &str) -> bool {
     if !bytes[1..].iter().all(|b| b.is_ascii_digit()) {
         return false;
     }
-    !CANONICAL_SLOTS.iter().any(|&canon| canon == s)
+    !CANONICAL_SLOTS.contains(&s)
 }
 
 impl CostumeClone {

@@ -87,9 +87,7 @@ pub fn find_update(beta_enabled: bool) -> Option<PendingUpdate> {
         },
     };
 
-    if version_difference.is_none() {
-        return None;
-    }
+    version_difference?;
 
     let date = release.data["published_at"]
         .as_str()
