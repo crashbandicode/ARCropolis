@@ -204,7 +204,7 @@ impl lua_state {
         unsafe {
             let ptr = {
                 if index < 0 {
-                    self.top_ptr.sub((index * -1) as usize)
+                    self.top_ptr.sub((-index) as usize)
                 } else {
                     self.top_ptr.add(index as usize)
                 }
