@@ -1,26 +1,28 @@
 use super::ModFsError;
 
-pub fn exact_into<R: std::io::Read>(reader: &mut R, length: u64, buffer: &mut [u8]) -> Result<usize, ModFsError> {
-    let mut read = 0;
-    loop {
-        if read == buffer.len() {
-            let mut probe = [0u8; 1];
-            if reader.read(&mut probe)? == 0 {
-                return Ok(read);
-            }
-            return Err(ModFsError::BufferTooSmall {
-                needed: length as usize,
-                available: buffer.len(),
-            });
-        }
-        let n = reader.read(&mut buffer[read..])?;
-        if n == 0 {
-            return Ok(read);
-        }
-        read += n;
-    }
+/// The guarantee's version: a mod file goes into the game's buffer whole or not at all. Other plugins look this
+/// symbol up to tell this fork from a build that can leave a cut file. Bump it only if the guarantee changes.
+#[no_mangle]
+pub extern "C" fn arcrop_refuses_cut_files() -> u32 {
+    1
 }
 
+/// `length` bytes from `reader` into the front of `buffer`. When they do not fit, `BufferTooSmall { needed: length,
+/// available: buffer.len() }` and the buffer is untouched. A read that fails later returns `Io` and may have
+/// written part of the file.
+pub fn exact_into<R: std::io::Read>(reader: &mut R, length: u64, buffer: &mut [u8]) -> Result<usize, ModFsError> {
+    if length > buffer.len() as u64 {
+        return Err(ModFsError::BufferTooSmall {
+            needed: length as usize,
+            available: buffer.len(),
+        });
+    }
+    let length = length as usize;
+    reader.read_exact(&mut buffer[..length])?;
+    Ok(length)
+}
+
+/// A mod file by the length of the open handle, never by a recorded size.
 pub fn file_into(file: &mut std::fs::File, buffer: &mut [u8]) -> Result<usize, ModFsError> {
     let length = file.metadata()?.len();
     exact_into(file, length, buffer)
@@ -47,6 +49,11 @@ mod tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_file(&self.0);
         }
+    }
+
+    #[test]
+    fn the_guarantee_version_is_one() {
+        assert_eq!(arcrop_refuses_cut_files(), 1);
     }
 
     #[test]

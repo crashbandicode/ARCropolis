@@ -22,12 +22,35 @@ impl Kind {
     }
 }
 
-pub fn line(_out: &mut [u8; LINE_MAX], _tick: u64, _kind: Kind, _hash: u64, _needed: u64, _available: u64) -> usize {
-    0
+struct Cursor<'a> {
+    out: &'a mut [u8],
+    len: usize,
 }
 
-pub fn admit(_offset: u64, _len: u64, _cap: u64) -> bool {
-    true
+impl core::fmt::Write for Cursor<'_> {
+    fn write_str(&mut self, text: &str) -> core::fmt::Result {
+        let end = self.len.checked_add(text.len()).ok_or(core::fmt::Error)?;
+        self.out.get_mut(self.len..end).ok_or(core::fmt::Error)?.copy_from_slice(text.as_bytes());
+        self.len = end;
+        Ok(())
+    }
+}
+
+/// `tick=<decimal> replace_failed kind=<name> hash=0x<hex> needed=0x<hex> available=0x<hex>\n`; returns its length.
+/// Every value fits `LINE_MAX` (the widest line is tested).
+pub fn line(out: &mut [u8; LINE_MAX], tick: u64, kind: Kind, hash: u64, needed: u64, available: u64) -> usize {
+    use core::fmt::Write;
+    let mut cursor = Cursor { out, len: 0 };
+    let name = kind.name();
+    match writeln!(cursor, "tick={tick} replace_failed kind={name} hash={hash:#x} needed={needed:#x} available={available:#x}") {
+        Ok(()) => cursor.len,
+        Err(_) => 0,
+    }
+}
+
+/// Whether `len` more bytes still fit under `cap` at `offset`.
+pub fn admit(offset: u64, len: u64, cap: u64) -> bool {
+    offset.checked_add(len).is_some_and(|end| end <= cap)
 }
 
 #[cfg(test)]
