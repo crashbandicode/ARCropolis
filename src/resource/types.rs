@@ -17,7 +17,7 @@ pub enum LoadState {
     Loaded = 3,
 }
 
-#[repr(packed)]
+#[repr(C, packed)]
 #[derive(Default, Copy, Clone, Debug)]
 pub struct LoadedFilepath {
     pub loaded_data_index: u32,

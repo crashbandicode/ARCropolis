@@ -88,7 +88,7 @@ impl PatchedIndex {
 
 #[cfg(test)]
 thread_local! {
-    static DIR_OVERRIDE: RefCell<Option<PathBuf>> = RefCell::new(None);
+    static DIR_OVERRIDE: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
 }
 
 pub fn dir() -> PathBuf {

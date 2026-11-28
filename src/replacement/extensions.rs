@@ -216,7 +216,10 @@ fn rebuild_all_file_hashes(arc: &LoadedArc, bucket_count: usize) -> (Vec<HashToI
     (new_hash_to_index, start_count)
 }
 
-fn merge_new_file_hashes(arc: &LoadedArc, bucket_count: usize) -> Option<(Vec<HashToIndex>, Vec<(usize, usize)>)> {
+/// The merged file hash table and each bucket's (start, count).
+type MergedFileHashes = (Vec<HashToIndex>, Vec<(usize, usize)>);
+
+fn merge_new_file_hashes(arc: &LoadedArc, bucket_count: usize) -> Option<MergedFileHashes> {
     let file_paths = arc.get_file_paths();
     let old_buckets = arc.get_file_info_buckets();
     if old_buckets.len() != bucket_count {

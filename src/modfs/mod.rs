@@ -27,17 +27,12 @@ pub enum EntryType {
     Directory,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ConflictMode {
+    #[default]
     NoRoot,
     First,
     KeepAll,
-}
-
-impl Default for ConflictMode {
-    fn default() -> Self {
-        ConflictMode::NoRoot
-    }
 }
 
 #[derive(Debug, Error)]
