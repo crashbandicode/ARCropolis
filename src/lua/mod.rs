@@ -43,7 +43,7 @@ fn apply_ui2d_layout_bindings(lua_state: &mut lua_state) {
     for (key, value) in lua_menu_managers.iter() {
         let mut functions = value.iter().map(|x| luaL_Reg {
             name: {
-                let c_str = CString::new(format!("{}", x.name)).expect(&format!("Failed to make a CString from {}!", x.name));
+                let c_str = CString::new(x.name.clone()).unwrap_or_else(|e| panic!("Failed to make a CString from {}!: {:?}", x.name, e));
                 let raw = c_str.into_raw();
                 INSTALLED_MENU_MANAGERS.write().unwrap().push(raw as _);
                 raw as _
@@ -79,7 +79,7 @@ fn apply_ingame_bindings(lua_state: &mut lua_state) {
     for (key, value) in lua_ingame_managers.iter() {
         let functions = value.iter().map(|x| luaL_Reg {
             name: {
-                let c_str = CString::new(format!("{}", x.name)).expect(&format!("Failed to make a CString from {}!", x.name));
+                let c_str = CString::new(x.name.clone()).unwrap_or_else(|e| panic!("Failed to make a CString from {}!: {:?}", x.name, e));
                 let raw = c_str.into_raw();
                 INSTALLED_INGAME_MANAGERS.write().unwrap().push(raw as _);
                 raw as _
