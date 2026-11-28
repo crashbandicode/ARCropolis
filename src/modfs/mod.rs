@@ -494,13 +494,17 @@ impl ModFs {
                 }
                 let end = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
                 if let Ok(s) = std::str::from_utf8(&buf[..end]) {
-                    return Some((std::path::PathBuf::from(s), file_size));
+                    let path = PathBuf::from(s);
+                    let size = fill::stream_size(&path, file_size).ok()?;
+                    return Some((path, size));
                 }
                 break;
             }
         }
 
         let (local, entry) = self.patch.entry_for_hash(hash)?;
-        Some((entry.full_path(local), entry.size))
+        let path = entry.full_path(local);
+        let size = fill::stream_size(&path, entry.size).ok()?;
+        Some((path, size))
     }
 }
