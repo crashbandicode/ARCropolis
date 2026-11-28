@@ -137,9 +137,7 @@ impl AdditionContext {
     pub fn get_directory_dependency_ctx(&self, dir_info: &DirInfo) -> Option<RedirectionType> {
         if dir_info.flags.redirected() {
             let directory_index = self.folder_offsets_vec[dir_info.path.index() as usize].directory_index;
-            let Some(index) = child_index(directory_index) else {
-                return None;
-            };
+            let index = child_index(directory_index)?;
             if dir_info.flags.is_symlink() {
                 (index < self.dir_infos_vec.len()).then(|| RedirectionType::Symlink(self.dir_infos_vec[index]))
             } else {
@@ -514,7 +512,7 @@ impl LoadedArcEx for LoadedArc {
         // Calculate extra folders and set extra folder header for FolderOffsets
         let extra_folder_count =
             (folder_offsets_vec_len as u32).wrapping_sub(header.folder_offset_count_1 + header.folder_offset_count_2 + header.extra_folder);
-        header.extra_folder = header.extra_folder.wrapping_add(extra_folder_count as u32);
+        header.extra_folder = header.extra_folder.wrapping_add(extra_folder_count);
         self.folder_offsets = folder_offsets_vec;
         // --------------------- END MODIFY DIRECTORY RELEATED FIELDS ---------------------
 

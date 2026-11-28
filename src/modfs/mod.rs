@@ -205,7 +205,7 @@ impl ModFs {
         self.patch.get(path).map(|e| e.size)
     }
 
-    pub fn read_dir<'a>(&'a self, path: &Path) -> Vec<PathBuf> {
+    pub fn read_dir(&self, path: &Path) -> Vec<PathBuf> {
         self.with_dir_index(|index| index.children.get(path).cloned().unwrap_or_default())
     }
 
