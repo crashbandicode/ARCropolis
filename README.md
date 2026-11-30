@@ -70,8 +70,8 @@ Everything `patched.5` changed is still in.
 
 | Feature | Hardware | Eden |
 | --- | --- | --- |
-| Boot to the title screen and to Training with the network on and all mods loaded. | No | Pending |
-| The updater asks this fork's release list during that boot. | No | Pending |
+| Boot to the title screen and to Training with the network on and all mods loaded. | No | Yes |
+| The updater's request during that boot does not hold it. The release list answered with an error at the time, and the boot went on. | No | Yes |
 | An update on offer opens with the ARCropolis menus. | No | No |
 | The update notes after an installed update. | No | No |
 
