@@ -71,7 +71,7 @@ Everything `patched.5` changed is still in.
 | Feature | Hardware | Eden |
 | --- | --- | --- |
 | Boot to the title screen and to Training with the network on. No mod was switched on for the user in these boots, so no mod file was loaded. | No | Yes |
-| Boot with mods switched on. | No | No |
+| Boot to Training with the card's mods switched on: all 585 mod files in 7 folders are found and the modded stage shows. Outbound HTTPS was blocked in this boot. | No | Yes |
 | The updater asks this fork's release list during the boot and the boot goes on, both when the list answers with an error and when it answers with nothing newer. | No | Yes |
 | An update on offer opens with the ARCropolis menus. | No | No |
 | The update notes after an installed update. | No | No |
