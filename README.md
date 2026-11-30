@@ -80,6 +80,7 @@ Everything `patched.5` changed is still in.
 
 ### Known limits
 
+- A mod folder you add later stays off until you switch it on in the ARCropolis mod manager (upstream 4.1.2).
 - A console user that has never run ARCropolis starts with every mod switched off, as in upstream 4.1.2. Switch mods on in the mod manager. Mods you had switched on stay on.
 - The notes page after an update you accepted still comes before the title screen, once, and closes on OK.
 - This release does not carry `release.zip`, so `patched.5` and earlier are not updated by the updater; replace the NRO by hand.
