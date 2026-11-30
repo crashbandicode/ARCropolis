@@ -43,20 +43,14 @@ pub struct Listed<'a> {
     pub installable: bool,
 }
 
-pub fn newest_offer(package_version: &str, _fork_release: &str, listed: &[Listed<'_>], betas: bool) -> Option<usize> {
-    let current = semver::Version::parse(package_version).expect("Failed to parse version strings!");
-    let (index, target) = listed.iter().enumerate().filter(|(_, release)| !release.draft && (betas || !release.prerelease))
-        .map(|(index, release)| {
-            let target = semver::Version::parse(release.tag.trim_start_matches('v'))
-                .expect("Failed to parse version strings!");
-            (index, target)
-        })
-        .max_by(|left, right| left.1.cmp(&right.1))?;
-    if (current.pre.is_empty() && !target.pre.is_empty()) || target > current {
-        Some(index)
-    } else {
-        None
-    }
+pub fn newest_offer(package_version: &str, fork_release: &str, listed: &[Listed<'_>], betas: bool) -> Option<usize> {
+    let current = ForkRelease::of_build(package_version, fork_release)?;
+    listed.iter().enumerate()
+        .filter(|(_, release)| !release.draft && (betas || !release.prerelease) && release.installable)
+        .filter_map(|(index, release)| ForkRelease::parse(release.tag).map(|number| (index, number)))
+        .filter(|(_, number)| *number > current)
+        .max_by_key(|(_, number)| *number)
+        .map(|(index, _)| index)
 }
 
 #[cfg(test)]
@@ -81,5 +75,43 @@ mod tests {
     fn a_newer_fork_release_is_offered() {
         let releases = [listed("v4.1.1-patched.5"), listed("v4.1.2-patched.6")];
         assert_eq!(newest_offer("4.1.1", "patched.5", &releases, true), Some(1));
+    }
+
+    #[test]
+    fn fork_release_numbers_compare_as_numbers() {
+        assert!(ForkRelease::parse("4.1.1-patched.10") > ForkRelease::parse("4.1.1-patched.9"));
+        assert!(ForkRelease::parse("4.1.2-patched.6") > ForkRelease::parse("4.1.1-patched.7"));
+        assert_eq!(ForkRelease::parse("4.1.1-patched"), ForkRelease::parse("v4.1.1-patched.1"));
+        for invalid in ["4.1.1", "4.1-patched.1", "4.1.1-patched.x", "4.1.1-patched.1-extra", "4.1.1-patched."] {
+            assert_eq!(ForkRelease::parse(invalid), None);
+        }
+        assert_eq!(newest_offer("invalid", "patched.5", &[listed("v4.1.2-patched.6")], true), None);
+    }
+
+    #[test]
+    fn drafts_and_unasked_betas_are_not_offered() {
+        let releases = [
+            Listed { draft: true, ..listed("v4.1.9-patched.1") },
+            Listed { prerelease: true, ..listed("v4.1.3-patched.1") },
+            listed("v4.1.2-patched.1"),
+        ];
+        assert_eq!(newest_offer("4.1.1", "patched.5", &releases, false), Some(2));
+        assert_eq!(newest_offer("4.1.1", "patched.5", &releases, true), Some(1));
+    }
+
+    #[test]
+    fn a_release_without_the_update_zip_is_not_offered() {
+        let releases = [
+            Listed { installable: false, ..listed("v4.1.3-patched.1") },
+            listed("v4.1.2-patched.1"),
+        ];
+        assert_eq!(newest_offer("4.1.1", "patched.5", &releases, true), Some(1));
+    }
+
+    #[test]
+    fn the_release_list_is_the_forks_own() {
+        assert_eq!(RELEASES_URL, "https://git.syntaxbyexample.com/api/v1/repos/intpa/ARCropolis/releases");
+        assert!(!RELEASES_URL.contains("github"));
+        assert!(!RELEASES_URL.contains("Raytwo"));
     }
 }

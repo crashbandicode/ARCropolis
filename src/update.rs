@@ -1,86 +1,68 @@
-use std::fmt;
-
-use gh_updater::{ReleaseFinderConfig, ReleaseManager};
-use semver::Version;
+use serde::Deserialize;
 use zip::ZipArchive;
 
 mod offer;
 
-pub enum VersionDifference {
-    ChangeToStable(String),
-    ChangeToBeta(String),
-    Regular(String),
+#[derive(Deserialize)]
+struct Asset {
+    name: String,
+    browser_download_url: String,
 }
 
-impl fmt::Display for VersionDifference {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ChangeToStable(ver) => write!(f, "An uninstalled stable version of ARCropolis ({})", ver),
-            Self::ChangeToBeta(ver) => write!(f, "A new beta version of ARCropolis ({})", ver),
-            Self::Regular(ver) => write!(f, "A new update for ARCropolis ({})", ver),
-        }
-    }
-}
-
-fn compare_tags(current: &str, target: &str) -> Result<Option<VersionDifference>, semver::Error> {
-    let current = Version::parse(current)?;
-    let target = Version::parse(target)?;
-
-    if current.pre.is_empty() && !target.pre.is_empty() {
-        Ok(Some(VersionDifference::ChangeToBeta(target.to_string())))
-    } else if !current.pre.is_empty() && target.pre.is_empty() && current < target {
-        Ok(Some(VersionDifference::ChangeToStable(target.to_string())))
-    } else if target > current {
-        Ok(Some(VersionDifference::Regular(target.to_string())))
-    } else {
-        Ok(None)
-    }
+#[derive(Deserialize)]
+struct Release {
+    tag_name: String,
+    name: Option<String>,
+    body: Option<String>,
+    published_at: Option<String>,
+    #[serde(default)]
+    draft: bool,
+    #[serde(default)]
+    prerelease: bool,
+    #[serde(default)]
+    assets: Vec<Asset>,
 }
 
 pub struct PendingUpdate {
-    release: ReleaseManager,
+    download_url: String,
     pub header_text: String,
     pub date: String,
     pub body: String,
 }
 
 pub fn find_update(beta_enabled: bool) -> Option<PendingUpdate> {
-    let release = ReleaseFinderConfig::new("ARCropolis")
-        .with_author("Raytwo")
-        .with_repository("ARCropolis")
-        .with_prereleases(beta_enabled)
-        .find_release();
-
-    let (release, prerelease) = match release {
-        Ok(r) => r,
-        Err(e) => {
-            error!("Failed to check for updates: {:?}", e);
+    let response = match minreq::get(offer::RELEASES_URL)
+        .with_header("Accept", "application/json")
+        .with_header("User-Agent", "ARCropolis")
+        .send()
+    {
+        Ok(response) => response,
+        Err(error) => {
+            error!("Failed to check for updates: {:?}", error);
             return None;
         },
     };
-
-    let mut releases: Vec<_> = release.into_iter().chain(prerelease).collect();
+    if response.status_code != 200 {
+        error!("Failed to check for updates: HTTP {}", response.status_code);
+        return None;
+    }
+    let releases: Vec<Release> = match serde_json::from_slice(response.as_bytes()) {
+        Ok(releases) => releases,
+        Err(error) => {
+            error!("Failed to parse release list: {:?}", error);
+            return None;
+        },
+    };
     let listed: Vec<_> = releases.iter().map(|release| offer::Listed {
-        tag: release.get_release_tag(),
-        draft: release.data["draft"].as_bool().unwrap_or(false),
-        prerelease: release.data["prerelease"].as_bool().unwrap_or(false),
-        installable: release.get_asset_names().contains(&offer::UPDATE_ASSET),
+        tag: &release.tag_name,
+        draft: release.draft,
+        prerelease: release.prerelease,
+        installable: release.assets.iter().any(|asset| asset.name == offer::UPDATE_ASSET),
     }).collect();
     let selected = offer::newest_offer(env!("CARGO_PKG_VERSION"), crate::FORK_RELEASE, &listed, beta_enabled)?;
-    let release = releases.remove(selected);
-
-    let version_difference = match compare_tags(env!("CARGO_PKG_VERSION"), release.get_release_tag().trim_start_matches('v')) {
-        Ok(diff) => diff,
-        Err(e) => {
-            error!("Failed to parse version strings: {:?}", e);
-            return None;
-        },
-    };
-
-    version_difference?;
-
-    let date = release.data["published_at"]
-        .as_str()
+    let release = releases.into_iter().nth(selected)?;
+    let asset = release.assets.into_iter().find(|asset| asset.name == offer::UPDATE_ASSET)?;
+    let date = release.published_at.as_deref()
         .and_then(|published_at| {
             let mut parts = published_at.split('-');
             let year = parts.next()?;
@@ -91,36 +73,41 @@ pub fn find_update(beta_enabled: bool) -> Option<PendingUpdate> {
         .unwrap_or_default();
     let header_text = format!(
         "{} ({})",
-        release.get_release_tag().trim_start_matches('v'),
-        release.data["name"].as_str().unwrap_or_default()
+        release.tag_name.trim_start_matches('v'),
+        release.name.unwrap_or_default()
     );
-    let body = release.data["body"].as_str().unwrap_or_default().to_string();
-
     Some(PendingUpdate {
-        release,
+        download_url: asset.browser_download_url,
         header_text,
         date,
-        body,
+        body: release.body.unwrap_or_default(),
     })
 }
 
 pub fn install(update: PendingUpdate) -> bool {
-    let Some(release) = update.release.get_asset_by_name("release.zip") else {
-        error!("The release has no release.zip asset, nothing to install");
-        return false;
-    };
-
-    let mut zip = match ZipArchive::new(std::io::Cursor::new(release)) {
-        Ok(zip) => zip,
-        Err(e) => {
-            error!("Failed to parse zip data: {:?}", e);
+    let response = match minreq::get(&update.download_url)
+        .with_header("User-Agent", "ARCropolis")
+        .send()
+    {
+        Ok(response) if response.status_code == 200 => response,
+        Ok(response) => {
+            error!("Failed to download update: HTTP {}", response.status_code);
+            return false;
+        },
+        Err(error) => {
+            error!("Failed to download update: {:?}", error);
             return false;
         },
     };
-
-    if let Err(e) = zip.extract("sd:/") {
-        panic!("ARCropolis failed to extract update ZIP. Reason: {:?}", e);
+    let mut zip = match ZipArchive::new(std::io::Cursor::new(response.into_bytes())) {
+        Ok(zip) => zip,
+        Err(error) => {
+            error!("Failed to parse zip data: {:?}", error);
+            return false;
+        },
+    };
+    if let Err(error) = zip.extract("sd:/") {
+        panic!("ARCropolis failed to extract update ZIP. Reason: {:?}", error);
     }
-
     unsafe { skyline::nn::oe::RequestToRelaunchApplication() }
 }

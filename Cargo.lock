@@ -42,7 +42,7 @@ dependencies = [
 
 [[package]]
 name = "arcropolis"
-version = "4.1.1"
+version = "4.1.2"
 dependencies = [
  "arc-config",
  "arcadia",
@@ -51,7 +51,6 @@ dependencies = [
  "bincode",
  "camino",
  "config",
- "gh-updater",
  "hash40",
  "log",
  "minreq",
@@ -482,15 +481,6 @@ dependencies = [
  "cfg-if",
  "libc",
  "r-efi",
-]
-
-[[package]]
-name = "gh-updater"
-version = "0.1.0"
-source = "git+https://github.com/Raytwo/gh-updater#13ddefcc3e657d7ebcca842abc4f53966566143f"
-dependencies = [
- "minreq",
- "serde_json",
 ]
 
 [[package]]
