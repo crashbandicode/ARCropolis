@@ -28,6 +28,64 @@ If you are interested in using ARCropolis on a emulator, please read [the follow
 
 ## Current release
 
+**ARCropolis v4.1.2-patched.6** (2026-11-30) for Smash players loading mods through Skyline. [Download](https://git.syntaxbyexample.com/intpa/ARCropolis/releases/tag/v4.1.2-patched.6).
+
+This fork of [ARCropolis 4.1.2](https://github.com/Raytwo/ARCropolis) rebuilds invalid mod caches, never gives the game a cut mod file, does not stop the game over a mod texture that is too short, and looks for updates only among its own releases.
+
+The version is upstream's 4.1.2 plus this fork's own release number, `patched.6`. The title screen shows `ARCropolis Ver. 4.1.2-patched.6`.
+
+### What you need
+
+| Thing | Upstream | Our fork | What the fork changes |
+| --- | --- | --- | --- |
+| Switch firmware | [latest](https://en-americas-support.nintendo.com/app/answers/detail/a_id/22525) | — | — |
+| Atmosphère | [latest](https://github.com/Atmosphere-NX/Atmosphere/releases/latest) | [RO cleanup](https://git.syntaxbyexample.com/intpa/atmosphere-ro-cleanup-p1) | Cleans up a failed module load. |
+| Super Smash Bros. Ultimate | 13.0.5 | — | — |
+| Skyline | [latest](https://github.com/skyline-dev/skyline/releases/latest) | [Skyline](https://git.syntaxbyexample.com/intpa/skyline) | Protects the log queue when multiple threads write. |
+
+### Install
+
+1. Fully close Smash. Back up your existing loader outside the plugins folder.
+2. Copy `libarcropolis.nro` to `sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libarcropolis.nro`, then launch Smash.
+3. Keep `SHA256SUMS.txt`, `manifest.json` on your computer.
+
+**Update** — Replace only the NRO. Keep your mods and configuration.
+
+**Uninstall** — Close Smash, remove that NRO or restore your previous loader, then restart.
+
+### What changed
+
+With automatic updates on, `patched.5` and earlier asked upstream's release list. When upstream published 4.1.2 they offered it, and the offer page was put in front of the title screen, where it waited for a button press. Accepting it would have replaced this fork with upstream's build. Automatic updates are on by default where ARCropolis has no saved configuration yet.
+
+| Change | Guide |
+| --- | --- |
+| The updater asks only this fork's release list. An upstream build is never offered. | [Auto-updater](https://github.com/Raytwo/ARCropolis/wiki/Auto-updater) |
+| Only a newer fork release that carries `release.zip` is offered; fork release numbers are compared as numbers (`patched.10` is newer than `patched.9`). | [Auto-updater](https://github.com/Raytwo/ARCropolis/wiki/Auto-updater) |
+| An update on offer no longer appears before the title screen. It appears when you open the ARCropolis menus, and the menus follow. | [Mod manager](https://github.com/Raytwo/ARCropolis/wiki/Mod-manager) |
+| Built on upstream 4.1.2: the configuration list wraps at both ends, deleting a workspace asks with its own text, a new workspace starts with no mods switched on, and a new mod folder is no longer switched on by itself at boot. | [Workspaces](https://github.com/Raytwo/ARCropolis/wiki/Workspaces-and-Workspace-Selector) |
+
+Everything `patched.5` changed is still in.
+
+### Tested on
+
+| Feature | Hardware | Eden |
+| --- | --- | --- |
+| Boot to the title screen and to Training with the network on and all mods loaded. | No | Pending |
+| The updater asks this fork's release list during that boot. | No | Pending |
+| An update on offer opens with the ARCropolis menus. | No | No |
+| The update notes after an installed update. | No | No |
+
+“No” means the release records no separate test for that feature. Which release is offered, and that an offer never takes the place of the title screen, have automated tests that run on a PC.
+
+### Known limits
+
+- The notes page after an update you accepted still comes before the title screen, once, and closes on OK.
+- This release does not carry `release.zip`, so `patched.5` and earlier are not updated by the updater; replace the NRO by hand.
+- A refused mod file does not show in the game. `replace-errors.log` names it by its path hash with both sizes.
+- [Mod setup](https://github.com/Raytwo/ARCropolis/wiki/Overview-(Getting-started)).
+
+## Older releases
+
 **ARCropolis v4.1.1-patched.5** (2026-11-28) for Smash players loading mods through Skyline. [Download](https://git.syntaxbyexample.com/intpa/ARCropolis/releases/tag/v4.1.1-patched.5).
 
 This fork of [ARCropolis 4.1.1](https://github.com/Raytwo/ARCropolis) rebuilds invalid mod caches, never gives the game a cut mod file, and no longer stops the game over a mod texture that is too short.
@@ -85,8 +143,6 @@ Everything `patched.4` changed is still in: a mod file larger than the game's bu
 - A refused file that a mod adds to the game has no stock file to fall back to.
 - A read error in the middle of a mod file can still leave a mixed file. It is recorded as `read_error`.
 - [Mod setup](https://github.com/Raytwo/ARCropolis/wiki/Overview-(Getting-started)).
-
-## Older releases
 
 **ARCropolis v4.1.1-patched.4** (2026-11-28) for Smash players loading mods through Skyline. [Download](https://git.syntaxbyexample.com/intpa/ARCropolis/releases/tag/v4.1.1-patched.4).
 
