@@ -35,15 +35,23 @@ Holding Plus at boot is written but commented out in `src/lib.rs`, so it does no
 
 Anything asked for before the game has a menu waits on the title screen push instead. That push is
 taken over: the title goes in first and our scene goes in front of it, so the screen shows up first
-and the title follows once it closes. Two things use that:
+and the title follows once it closes. The update notes use that:
 
 - **After an update.** ARCropolis writes `sd:/ultimate/arcropolis/changelog.toml` when it updates
   itself. The first boot after that reads it, hands the notes to `show_changelog(notes, false)` and
   deletes the file, so the page comes up once with a single OK button.
-- **An update on offer.** With auto update on, the updater thread asks GitHub, turns the release
-  body into the same notes and calls `show_changelog(notes, true)`, which adds an Update button
-  next to Later. It then waits for `take_changelog_choice()` off the loading path. On Update the
-  page says the download is running and stays up until the game restarts itself.
+
+An update on offer does not, so a boot never waits on it:
+
+- **An update on offer.** With auto update on, the updater thread asks this fork's release list,
+  turns the release body into the same notes and calls `show_changelog(notes, true)`. That asks for
+  nothing: the notes wait until the player opens the menus, and then the page opens first, with an
+  Update button next to Later, and the hub follows. The thread waits for `take_changelog_choice()`
+  off the loading path. On Update the page says the download is running and stays up until the game
+  restarts itself.
+
+What waits and which push is taken over is decided in `src/pending.rs`, which has no game types and
+is tested on a PC through `cache-check`.
 
 ## Game addresses
 

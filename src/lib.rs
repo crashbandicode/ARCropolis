@@ -305,18 +305,14 @@ fn offer_update() {
 #[cfg(all(feature = "online", feature = "ui"))]
 fn wait_for_changelog_choice() -> bool {
     const POLL_MS: u64 = 500;
-    const POLLS: u32 = 30 * 60 * 1000 / POLL_MS as u32;
 
-    for _ in 0..POLLS {
+    loop {
         if let Some(choice) = arcadia::take_changelog_choice() {
             return choice;
         }
 
         std::thread::sleep(std::time::Duration::from_millis(POLL_MS));
     }
-
-    info!("Nobody answered the update offer, dropping it for this boot");
-    false
 }
 
 #[skyline::hook(offset = offsets::initial_loading(), inline)]

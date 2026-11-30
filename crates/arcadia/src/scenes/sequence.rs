@@ -50,6 +50,8 @@ pub struct ArcadiaSequenceScene {
     pub table_registered: bool,
 
     pub direct_exit: bool,
+
+    pub offer_first: bool,
 }
 
 const _: () = assert!(std::mem::offset_of!(ArcadiaSequenceScene, base) == 0);
@@ -67,6 +69,7 @@ unsafe impl SceneImpl for ArcadiaSequenceScene {
             pending_workspace: -1,
             table_registered: false,
             direct_exit: false,
+            offer_first: false,
         });
 
         unsafe { scene.base.construct() };
@@ -178,7 +181,8 @@ unsafe extern "C" fn on_enter(this: *mut Scene, _ctx: *const SceneInitContext) {
     scene.table_registered = true;
 
     match entry(crate::take_request(), crate::has_installed_notes(), crate::has_offer()) {
-        Entry::Hub | Entry::OfferThenHub => {},
+        Entry::Hub => {},
+        Entry::OfferThenHub => scene.offer_first = true,
         Entry::ModManager => {
             scene.direct_exit = true;
             scene.open_mod_manager(-1, HubState::ModManager)
@@ -221,7 +225,11 @@ unsafe extern "C" fn tick(this: *mut Scene, changer: *mut SceneChanger) {
                 fade.fade_out_instant()
             }
 
-            scene.open_hub()
+            if std::mem::take(&mut scene.offer_first) {
+                scene.open_changelog()
+            } else {
+                scene.open_hub()
+            }
         },
 
         HubState::Hub => {

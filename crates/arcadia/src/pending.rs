@@ -8,7 +8,9 @@ pub enum Request {
 
 pub struct Pending<N> {
     request: Option<Request>,
-    notes: Option<(N, bool)>,
+    installed: Option<N>,
+    offered: Option<N>,
+    offer_shown: bool,
     choice: Option<bool>,
 }
 
@@ -22,7 +24,9 @@ impl<N> Pending<N> {
     pub const fn new() -> Self {
         Pending {
             request: None,
-            notes: None,
+            installed: None,
+            offered: None,
+            offer_shown: false,
             choice: None,
         }
     }
@@ -40,31 +44,38 @@ impl<N> Pending<N> {
     }
 
     pub fn show_notes(&mut self, notes: N) {
-        self.notes = Some((notes, false));
-        self.choice = None;
+        self.installed = Some(notes);
         self.request = Some(Request::Changelog);
     }
 
     pub fn offer(&mut self, notes: N) {
-        self.notes = Some((notes, true));
+        self.offered = Some(notes);
+        self.offer_shown = false;
         self.choice = None;
-        self.request = Some(Request::Changelog);
     }
 
     pub fn has_installed_notes(&self) -> bool {
-        self.notes.is_some()
+        self.installed.is_some()
     }
 
     pub fn has_offer(&self) -> bool {
-        matches!(self.notes, Some((_, true)))
+        self.offered.is_some()
     }
 
     pub fn take_notes(&mut self) -> Option<(N, bool)> {
-        self.notes.take()
+        if let Some(notes) = self.installed.take() {
+            return Some((notes, false));
+        }
+
+        let notes = self.offered.take()?;
+        self.offer_shown = true;
+        Some((notes, true))
     }
 
     pub fn set_choice(&mut self, update: bool) {
-        self.choice = Some(update);
+        if std::mem::take(&mut self.offer_shown) {
+            self.choice = Some(update);
+        }
     }
 
     pub fn take_choice(&mut self) -> Option<bool> {
@@ -101,8 +112,9 @@ pub enum Entry {
     Close,
 }
 
-pub fn entry(request: Option<Request>, installed_notes: bool, _offer: bool) -> Entry {
+pub fn entry(request: Option<Request>, installed_notes: bool, offer: bool) -> Entry {
     match request {
+        None | Some(Request::Hub) if offer => Entry::OfferThenHub,
         None | Some(Request::Hub) => Entry::Hub,
         Some(Request::ModManager) => Entry::ModManager,
         Some(Request::Config) => Entry::Config,
@@ -142,5 +154,23 @@ mod tests {
         assert_eq!(entry(request, pending.has_installed_notes(), pending.has_offer()), Entry::InstalledNotes);
         assert_eq!(pending.take_notes(), Some(("notes", false)));
         assert_eq!(entry(Some(Request::Changelog), pending.has_installed_notes(), pending.has_offer()), Entry::Close);
+    }
+
+    #[test]
+    fn an_offer_is_answered_once() {
+        let mut pending = Pending::new();
+        pending.show_notes("installed");
+        pending.offer("offer");
+        assert_eq!(pending.take_notes(), Some(("installed", false)));
+        pending.set_choice(false);
+        assert_eq!(pending.take_choice(), None);
+        assert!(pending.has_offer());
+
+        assert_eq!(pending.take_notes(), Some(("offer", true)));
+        assert_eq!(pending.take_notes(), None);
+        pending.set_choice(true);
+        pending.set_choice(false);
+        assert_eq!(pending.take_choice(), Some(true));
+        assert_eq!(pending.take_choice(), None);
     }
 }
