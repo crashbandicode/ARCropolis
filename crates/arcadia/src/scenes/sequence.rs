@@ -8,11 +8,11 @@ use crate::{
         scene::{ExitCode, FixedBaseString64, Scene, SceneChanger, SceneInitContext, SceneParameter},
         scene_vtable::{SceneImpl, SceneVtable},
     },
+    pending::{entry, Entry},
     scenes::{
         self, changelog::ArcadiaChangelogScene, config::ArcadiaConfigScene, log_level::ArcadiaLogLevelScene, mods::ArcadiaScene, top::ArcadiaTopScene,
         workspace::ArcadiaWorkspaceScene, EXIT_BACK, EXIT_CONFIG, EXIT_LOG_LEVEL, EXIT_MOD_MANAGER, EXIT_WORKSPACE, EXIT_WORKSPACE_EDIT_BASE,
     },
-    Request,
 };
 
 static VTABLE: LazyLock<SceneVtable> = LazyLock::new(|| hybrid::vtable(dtor, deleting_dtor, on_enter, on_exit, tick));
@@ -177,25 +177,25 @@ unsafe extern "C" fn on_enter(this: *mut Scene, _ctx: *const SceneInitContext) {
     scene.base.driver.register_table(scenes::HUB_TABLE.rows());
     scene.table_registered = true;
 
-    match crate::take_request() {
-        None | Some(Request::Hub) => {},
-        Some(Request::ModManager) => {
+    match entry(crate::take_request(), crate::has_installed_notes(), crate::has_offer()) {
+        Entry::Hub | Entry::OfferThenHub => {},
+        Entry::ModManager => {
             scene.direct_exit = true;
             scene.open_mod_manager(-1, HubState::ModManager)
         },
-        Some(Request::Config) => {
+        Entry::Config => {
             scene.direct_exit = true;
             scene.open_config()
         },
-        Some(Request::Changelog) => {
+        Entry::InstalledNotes => {
+            scene.direct_exit = true;
+            scene.open_changelog()
+        },
+        Entry::Close => {
             scene.direct_exit = true;
 
-            if crate::has_pending_notes() {
-                scene.open_changelog()
-            } else {
-                warn!("The update notes were asked for but nothing was left for them, closing again");
-                scene.enter(HubState::Leaving)
-            }
+            warn!("The update notes were asked for but nothing was left for them, closing again");
+            scene.enter(HubState::Leaving)
         },
     }
 

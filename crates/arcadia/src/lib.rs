@@ -12,6 +12,7 @@ pub mod game;
 mod hooks;
 pub mod labels;
 pub mod offsets;
+mod pending;
 pub mod preview;
 pub mod scenes;
 pub mod screen;
@@ -35,27 +36,22 @@ pub fn missing_resources(root: &Utf8Path) -> Vec<String> {
         .collect()
 }
 
-pub enum Request {
-    Hub,
-    ModManager,
-    Config,
-    Changelog,
-}
+pub use pending::Request;
 
-static REQUEST: Mutex<Option<Request>> = Mutex::new(None);
-
-static PENDING_NOTES: Mutex<Option<(data::changelog::MainEntry, bool)>> = Mutex::new(None);
-
-static CHANGELOG_CHOICE: Mutex<Option<bool>> = Mutex::new(None);
+static PENDING: Mutex<pending::Pending<data::changelog::MainEntry>> = Mutex::new(pending::Pending::new());
 
 pub fn show_changelog(notes: data::changelog::MainEntry, offer_update: bool) {
-    *PENDING_NOTES.lock().unwrap() = Some((notes, offer_update));
-    *CHANGELOG_CHOICE.lock().unwrap() = None;
-    request(Request::Changelog);
+    let mut pending = PENDING.lock().unwrap();
+
+    if offer_update {
+        pending.offer(notes)
+    } else {
+        pending.show_notes(notes)
+    }
 }
 
 pub fn take_changelog_choice() -> Option<bool> {
-    CHANGELOG_CHOICE.lock().unwrap().take()
+    PENDING.lock().unwrap().take_choice()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -75,28 +71,32 @@ pub fn set_update_progress(progress: UpdateProgress) {
     *UPDATE_PROGRESS.lock().unwrap() = progress;
 }
 
-pub(crate) fn has_pending_notes() -> bool {
-    PENDING_NOTES.lock().unwrap().is_some()
+pub(crate) fn has_installed_notes() -> bool {
+    PENDING.lock().unwrap().has_installed_notes()
+}
+
+pub(crate) fn has_offer() -> bool {
+    PENDING.lock().unwrap().has_offer()
 }
 
 pub(crate) fn take_pending_notes() -> Option<(data::changelog::MainEntry, bool)> {
-    PENDING_NOTES.lock().unwrap().take()
+    PENDING.lock().unwrap().take_notes()
 }
 
 pub(crate) fn set_changelog_choice(update: bool) {
-    *CHANGELOG_CHOICE.lock().unwrap() = Some(update);
+    PENDING.lock().unwrap().set_choice(update);
 }
 
 pub fn request(request: Request) {
-    *REQUEST.lock().unwrap() = Some(request);
+    PENDING.lock().unwrap().request(request);
 }
 
 fn requested() -> bool {
-    REQUEST.lock().unwrap().is_some()
+    PENDING.lock().unwrap().requested()
 }
 
 fn take_request() -> Option<Request> {
-    REQUEST.lock().unwrap().take()
+    PENDING.lock().unwrap().take_request()
 }
 
 pub fn open_from_menu() -> bool {
