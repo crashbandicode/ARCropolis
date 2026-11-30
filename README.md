@@ -70,7 +70,8 @@ Everything `patched.5` changed is still in.
 
 | Feature | Hardware | Eden |
 | --- | --- | --- |
-| Boot to the title screen and to Training with the network on and all mods loaded. | No | Yes |
+| Boot to the title screen and to Training with the network on. No mod was switched on for the user in these boots, so no mod file was loaded. | No | Yes |
+| Boot with mods switched on. | No | No |
 | The updater asks this fork's release list during the boot and the boot goes on, both when the list answers with an error and when it answers with nothing newer. | No | Yes |
 | An update on offer opens with the ARCropolis menus. | No | No |
 | The update notes after an installed update. | No | No |
@@ -79,6 +80,7 @@ Everything `patched.5` changed is still in.
 
 ### Known limits
 
+- A console user that has never run ARCropolis starts with every mod switched off, as in upstream 4.1.2. Switch mods on in the mod manager. Mods you had switched on stay on.
 - The notes page after an update you accepted still comes before the title screen, once, and closes on OK.
 - This release does not carry `release.zip`, so `patched.5` and earlier are not updated by the updater; replace the NRO by hand.
 - A refused mod file does not show in the game. `replace-errors.log` names it by its path hash with both sizes.
