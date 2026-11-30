@@ -4,6 +4,8 @@ use gh_updater::{ReleaseFinderConfig, ReleaseManager};
 use semver::Version;
 use zip::ZipArchive;
 
+mod offer;
+
 pub enum VersionDifference {
     ChangeToStable(String),
     ChangeToBeta(String),
@@ -57,27 +59,15 @@ pub fn find_update(beta_enabled: bool) -> Option<PendingUpdate> {
         },
     };
 
-    let prerelease_tag = prerelease
-        .as_ref()
-        .map(|x| Version::parse(x.get_release_tag().trim_start_matches('v')).expect("Failed to parse version strings!"));
-    let release_tag = release
-        .as_ref()
-        .map(|x| Version::parse(x.get_release_tag().trim_start_matches('v')).expect("Failed to parse version strings!"));
-
-    let release = match (prerelease_tag, release_tag) {
-        (None, None) => {
-            error!("No github releases were found!");
-            return None;
-        },
-        (prerelease_tag, release_tag) => {
-            if prerelease_tag > release_tag {
-                prerelease.unwrap()
-            } else {
-                // even if they are equal it won't matter
-                release.unwrap()
-            }
-        },
-    };
+    let mut releases: Vec<_> = release.into_iter().chain(prerelease).collect();
+    let listed: Vec<_> = releases.iter().map(|release| offer::Listed {
+        tag: release.get_release_tag(),
+        draft: release.data["draft"].as_bool().unwrap_or(false),
+        prerelease: release.data["prerelease"].as_bool().unwrap_or(false),
+        installable: release.get_asset_names().contains(&offer::UPDATE_ASSET),
+    }).collect();
+    let selected = offer::newest_offer(env!("CARGO_PKG_VERSION"), crate::FORK_RELEASE, &listed, beta_enabled)?;
+    let release = releases.remove(selected);
 
     let version_difference = match compare_tags(env!("CARGO_PKG_VERSION"), release.get_release_tag().trim_start_matches('v')) {
         Ok(diff) => diff,

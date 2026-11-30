@@ -12,6 +12,9 @@ pub mod bufstate;
 #[path = "../../src/replacement/replace_error.rs"]
 pub mod replace_error;
 
+#[path = "../../src/update/offer.rs"]
+pub mod offer;
+
 #[cfg(test)]
 #[path = "../../src/replacement/stock_chunk.rs"]
 mod stock_chunk;
