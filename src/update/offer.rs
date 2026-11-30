@@ -78,6 +78,13 @@ mod tests {
     }
 
     #[test]
+    fn offer_requires_the_published_numbered_v_tag() {
+        let choices = ["4.1.2-patched.7", "v4.1.3-patched", "v4.1.2-patched.7"];
+        let selected = choices.map(|tag| newest_offer("4.1.2", "patched.6", &[listed(tag)], false));
+        assert_eq!(selected, [None, None, Some(0)]);
+    }
+
+    #[test]
     fn fork_release_numbers_compare_as_numbers() {
         assert!(ForkRelease::parse("4.1.1-patched.10") > ForkRelease::parse("4.1.1-patched.9"));
         assert!(ForkRelease::parse("4.1.2-patched.6") > ForkRelease::parse("4.1.1-patched.7"));
