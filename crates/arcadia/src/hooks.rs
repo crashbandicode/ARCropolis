@@ -10,16 +10,13 @@ use crate::{
         scene_vtable::SceneImpl,
     },
     offsets,
+    pending::{takeover, Takeover},
     scenes::{self, sequence::ArcadiaSequenceScene},
 };
 
 static MENU_SCENE: AtomicPtr<HybridScene> = AtomicPtr::new(ptr::null_mut());
 
 const MAIN_MENU_SCENE: &str = "MainMenuScene";
-
-const HOW_TO_PLAY_SCENE: &str = "HowToPlayScene";
-
-const TITLE_SCENE: &str = "TitleScene";
 
 fn menu_scene() -> Option<NonNull<HybridScene>> {
     NonNull::new(MENU_SCENE.load(Ordering::Acquire))
@@ -61,12 +58,8 @@ unsafe fn menu_sequence_scene_push_main_menu(mut info: Option<&mut MenuDriverInf
     call_original!(info, changer)
 }
 
-fn takes_over(target: &FixedBaseString64) -> bool {
-    match target.as_str() {
-        HOW_TO_PLAY_SCENE => crate::requested() || config::GLOBAL_CONFIG.lock().unwrap().get_flag("arcadia_help_entry"),
-        TITLE_SCENE => crate::requested(),
-        _ => false,
-    }
+fn takes_over(target: &FixedBaseString64) -> Takeover {
+    takeover(target.as_str(), crate::requested, || config::GLOBAL_CONFIG.lock().unwrap().get_flag("arcadia_help_entry"))
 }
 
 #[skyline::hook(offset = offsets::scene_queue_push_front())]
@@ -76,22 +69,28 @@ unsafe fn scene_queue_push_front(
     leaving: Option<&FixedBaseString64>,
     parameters: *const SceneParameter,
 ) {
-    if let Some(name) = target.filter(|name| takes_over(name)) {
-        let swapped = FixedBaseString64::new(ArcadiaSequenceScene::NAME.to_str().unwrap_or_default());
+    let Some(name) = target else {
+        return call_original!(queue, target, leaving, parameters);
+    };
 
-        if name.as_str() == TITLE_SCENE {
+    match takes_over(name) {
+        Takeover::Before => {
+            let swapped = FixedBaseString64::new(ArcadiaSequenceScene::NAME.to_str().unwrap_or_default());
+
             debug!("Opening the ARCropolis menus before '{}'", name.as_str());
 
             call_original!(queue, target, leaving, parameters);
-            return call_original!(queue, Some(&swapped), leaving, ptr::null());
-        }
+            call_original!(queue, Some(&swapped), leaving, ptr::null())
+        },
+        Takeover::Instead => {
+            let swapped = FixedBaseString64::new(ArcadiaSequenceScene::NAME.to_str().unwrap_or_default());
 
-        debug!("Opening the ARCropolis menus instead of '{}'", name.as_str());
+            debug!("Opening the ARCropolis menus instead of '{}'", name.as_str());
 
-        return call_original!(queue, Some(&swapped), leaving, parameters);
+            call_original!(queue, Some(&swapped), leaving, parameters)
+        },
+        Takeover::No => call_original!(queue, target, leaving, parameters),
     }
-
-    call_original!(queue, target, leaving, parameters)
 }
 
 #[skyline::hook(offset = offsets::menu_sequence_scene_on_enter())]

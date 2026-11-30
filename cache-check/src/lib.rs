@@ -15,6 +15,9 @@ pub mod replace_error;
 #[path = "../../src/update/offer.rs"]
 pub mod offer;
 
+#[path = "../../crates/arcadia/src/pending.rs"]
+pub mod pending;
+
 #[cfg(test)]
 #[path = "../../src/replacement/stock_chunk.rs"]
 mod stock_chunk;
