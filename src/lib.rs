@@ -372,9 +372,8 @@ fn initial_loading(_ctx: &InlineCtx) {
     api::event::send_event(Event::ModFilesystemMounted);
 }
 
-/// This fork's own release number, shown after upstream's version on the title screen. The package version stays
-/// upstream's: a pre-release package version turns the updater on, and it would offer upstream's build.
-const FORK_RELEASE: &str = "patched.5";
+/// This fork's release number, shown on the title screen and used to select fork updates.
+pub(crate) const FORK_RELEASE: &str = "patched.5";
 
 #[skyline::hook(offset = offsets::title_screen_version())]
 fn change_version_string(arg: u64, string: *const c_char) {
