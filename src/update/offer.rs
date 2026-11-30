@@ -9,13 +9,8 @@ pub struct ForkRelease {
 
 impl ForkRelease {
     pub fn parse(tag: &str) -> Option<ForkRelease> {
-        let tag = tag.strip_prefix('v').unwrap_or(tag);
-        let (version, patched) = tag.split_once("-patched")?;
-        let patched = if patched.is_empty() {
-            1
-        } else {
-            number(patched.strip_prefix('.')?)?
-        };
+        let (version, revision) = tag.strip_prefix('v')?.split_once("-patched.")?;
+        let patched = number(revision)?;
         let mut parts = version.split('.');
         let upstream = (number(parts.next()?)?, number(parts.next()?)?, number(parts.next()?)?);
         if parts.next().is_some() {
@@ -25,7 +20,9 @@ impl ForkRelease {
     }
 
     pub fn of_build(package_version: &str, fork_release: &str) -> Option<ForkRelease> {
-        ForkRelease::parse(&format!("{}-{}", package_version, fork_release))
+        // The first build called itself "patched"; published offers must still carry a number.
+        let release = if fork_release == "patched" { "patched.1" } else { fork_release };
+        ForkRelease::parse(&format!("v{}-{}", package_version, release))
     }
 }
 
@@ -86,10 +83,10 @@ mod tests {
 
     #[test]
     fn fork_release_numbers_compare_as_numbers() {
-        assert!(ForkRelease::parse("4.1.1-patched.10") > ForkRelease::parse("4.1.1-patched.9"));
-        assert!(ForkRelease::parse("4.1.2-patched.6") > ForkRelease::parse("4.1.1-patched.7"));
-        assert_eq!(ForkRelease::parse("4.1.1-patched"), ForkRelease::parse("v4.1.1-patched.1"));
-        for invalid in ["4.1.1", "4.1-patched.1", "4.1.1-patched.x", "4.1.1-patched.1-extra", "4.1.1-patched."] {
+        assert!(ForkRelease::parse("v4.1.1-patched.10") > ForkRelease::parse("v4.1.1-patched.9"));
+        assert!(ForkRelease::parse("v4.1.2-patched.6") > ForkRelease::parse("v4.1.1-patched.7"));
+        assert_eq!(ForkRelease::of_build("4.1.1", "patched"), ForkRelease::parse("v4.1.1-patched.1"));
+        for invalid in ["v4.1.1", "v4.1-patched.1", "v4.1.1-patched.x", "v4.1.1-patched.1-extra", "v4.1.1-patched."] {
             assert_eq!(ForkRelease::parse(invalid), None);
         }
         assert_eq!(newest_offer("invalid", "patched.5", &[listed("v4.1.2-patched.6")], true), None);
