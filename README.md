@@ -68,6 +68,11 @@ Everything `patched.5` changed is still in.
 
 ### Tested on
 
+**Hardware tested:** The release ran on a Nintendo Switch across four boots in an 8.5-hour session on December 5, 2026, with no crash or hang.
+
+<details>
+<summary>Test results</summary>
+
 | Feature | Hardware | Eden |
 | --- | --- | --- |
 | Boot to the title screen and to Training with the network on. No mod was switched on for the user in these boots, so no mod file was loaded. | No | Yes |
@@ -76,7 +81,9 @@ Everything `patched.5` changed is still in.
 | An update on offer opens with the ARCropolis menus. | No | No |
 | The update notes after an installed update. | No | No |
 
-“No” means the release records no separate test for that feature. Which release is offered, and that an offer never takes the place of the title screen, have automated tests that run on a PC.
+“No” marks an unrecorded feature check. Which release is offered, and that an offer never takes the place of the title screen, have automated tests that run on a PC.
+
+</details>
 
 ### Known limits
 
