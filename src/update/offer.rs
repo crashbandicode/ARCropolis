@@ -64,6 +64,16 @@ mod tests {
     }
 
     #[test]
+    fn patched_6_is_offered_patched_7() {
+        assert_eq!(
+            newest_offer("4.1.2", "patched.6", &[listed("v4.1.4-patched.7")], false),
+            Some(0)
+        );
+        assert_eq!(newest_offer("4.1.2", "patched.6", &[listed("v4.1.4")], false), None);
+        assert_eq!(newest_offer("4.1.4", "patched.7", &[listed("v4.1.4")], false), None);
+    }
+
+    #[test]
     fn this_builds_own_release_is_not_offered() {
         assert_eq!(newest_offer("4.1.1", "patched.5", &[listed("v4.1.1-patched.5")], true), None);
     }

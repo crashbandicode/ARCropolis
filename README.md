@@ -26,6 +26,18 @@ While only Ryujinx has some compatibility with ARCropolis for the time being, su
 Please be aware that we are not affiliated in any way with either of these emulators, so we are not responsible for any progress on that front.
 If you are interested in using ARCropolis on a emulator, please read [the following](https://github.com/Raytwo/ARCropolis/issues/195) beforehand.
 
+## v4.1.4-patched.7 review build
+
+This build rebases the fork onto upstream ARCropolis 4.1.4, including its fixes for fresh configuration setup. The title screen displays `ARCropolis Ver. 4.1.4-patched.7`.
+
+- The Switch TLS client sends the server hostname before the handshake and reports connection and I/O errors to the updater. A failed update check is logged and boot continues.
+- New configurations have update checks off. To opt in, turn on **Check for updates on boot** in Arcadia.
+- The host offer test checks that patched.6 selects patched.7 and rejects upstream releases.
+
+Build with `cargo skyline build --release`. Run `cargo skyline package --no-skyline` to package the NRO and the eight upstream Arcadia resources into `release.zip`.
+
+Eden stubs the Switch TLS service. The SNI handshake and update failure path still need verification on a Switch.
+
 ## Current release
 
 **ARCropolis v4.1.2-patched.6** (2026-11-30) for Smash players loading mods through Skyline. [Download](https://git.syntaxbyexample.com/intpa/ARCropolis/releases/tag/v4.1.2-patched.6).
@@ -55,7 +67,7 @@ The version is upstream's 4.1.2 plus this fork's own release number, `patched.6`
 
 ### What changed
 
-With automatic updates on, `patched.5` and earlier asked upstream's release list. When upstream published 4.1.2 they offered it, and the offer page was put in front of the title screen, where it waited for a button press. Accepting it would have replaced this fork with upstream's build. Automatic updates are on by default where ARCropolis has no saved configuration yet.
+With automatic updates on, `patched.5` and earlier asked upstream's release list. When upstream published 4.1.2 they offered it, and the offer page was put in front of the title screen, where it waited for a button press. Accepting it would have replaced this fork with upstream's build. In patched.6, automatic updates are on by default where ARCropolis has no saved configuration yet.
 
 | Change | Guide |
 | --- | --- |

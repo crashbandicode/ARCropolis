@@ -42,7 +42,7 @@ dependencies = [
 
 [[package]]
 name = "arcropolis"
-version = "4.1.2"
+version = "4.1.4"
 dependencies = [
  "arc-config",
  "arcadia",
