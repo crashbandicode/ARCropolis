@@ -64,8 +64,8 @@ config = { path = "crates/config" }
 arcadia = { path = "crates/arcadia", optional = true }
 
 [patch.crates-io]
-# Specifying latest commit because git only doesn't use latest changes
-native-tls = { git = "https://github.com/skyline-rs/rust-native-tls", rev = "f202fca"  }
+# Vendored skyline-rs/rust-native-tls f202fca (MIT/Apache-2.0).
+native-tls = { path = "crates/native-tls" }
 
 [features]
 default = ["ui", "online"]

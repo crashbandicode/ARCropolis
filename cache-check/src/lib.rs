@@ -15,6 +15,9 @@ pub mod replace_error;
 #[path = "../../src/update/offer.rs"]
 pub mod offer;
 
+#[path = "../../crates/native-tls/src/failmap.rs"]
+mod tls_fail;
+
 #[path = "../../crates/arcadia/src/pending.rs"]
 pub mod pending;
 

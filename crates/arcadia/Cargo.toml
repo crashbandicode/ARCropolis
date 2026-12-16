@@ -20,4 +20,4 @@ image_dds = { version = "0.7", default-features = false, features = ["ddsfile"] 
 tegra_swizzle = "0.4.0"
 
 [patch.crates-io]
-native-tls = { git = "https://github.com/skyline-rs/rust-native-tls", rev = "f202fca"  }
+native-tls = { path = "../native-tls" }
