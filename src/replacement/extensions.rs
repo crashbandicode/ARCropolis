@@ -854,13 +854,8 @@ impl FromPathExt for FilePath {
             Err(_) => return None,
         };
 
-        let ext_hash = match path.extension().and_then(|x| x.to_str()) {
-            Some(str) => match get_smash_hash(str) {
-                Ok(hash) => hash,
-                Err(_) => return None,
-            },
-            None => return None,
-        };
+        let extension = path.extension()?.to_str()?;
+        let ext_hash = get_smash_hash(extension).ok()?;
 
         let name_hash = match path.file_name().and_then(|x| x.to_str()).map(get_smash_hash) {
             Some(Ok(hash)) => hash,
@@ -945,13 +940,8 @@ impl FromPathExt for PathListEntry {
             Err(_) => return None,
         };
 
-        let ext_hash = match path.extension().and_then(|x| x.to_str()) {
-            Some(str) => match get_smash_hash(str) {
-                Ok(hash) => hash,
-                Err(_) => return None,
-            },
-            None => return None,
-        };
+        let extension = path.extension()?.to_str()?;
+        let ext_hash = get_smash_hash(extension).ok()?;
 
         let name_hash = match path.file_name().and_then(|x| x.to_str()).map(get_smash_hash) {
             Some(Ok(hash)) => hash,

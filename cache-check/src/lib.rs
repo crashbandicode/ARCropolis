@@ -73,6 +73,32 @@ fn default_config_omits_auto_update() {
 }
 
 #[test]
+fn expected_release_members_are_the_nine_upstream_paths() {
+    let expected = [
+        "atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libarcropolis.nro",
+        "ultimate/arcropolis/resources/config.json",
+        "ultimate/arcropolis/resources/ui/layout/menu/arcadia/arcadia/layout.arc",
+        "ultimate/arcropolis/resources/ui/layout/menu/arcadia/arcadia_changelog/layout.arc",
+        "ultimate/arcropolis/resources/ui/layout/menu/arcadia/arcadia_config/layout.arc",
+        "ultimate/arcropolis/resources/ui/layout/menu/arcadia/arcadia_loglevel/layout.arc",
+        "ultimate/arcropolis/resources/ui/layout/menu/arcadia/arcadia_top/layout.arc",
+        "ultimate/arcropolis/resources/ui/layout/menu/arcadia/arcadia_workspace/layout.arc",
+        "ultimate/arcropolis/resources/ui/message/msg_menu.xmsbt",
+    ];
+    assert_eq!(expected.len(), 9);
+    let manifest = include_str!("../../Cargo.toml");
+    assert!(manifest.contains("local = \"resources/arcadia\""));
+    assert!(manifest.contains("package = \"ultimate/arcropolis/resources\""));
+    for path in expected.iter().skip(1) {
+        let relative = path.trim_start_matches("ultimate/arcropolis/resources/");
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../resources/arcadia")
+            .join(relative);
+        assert!(file.is_file(), "{}", file.display());
+    }
+}
+
+#[test]
 fn the_guarantee_export_is_declared_with_the_fix() {
     let source = include_str!("../../src/modfs/fill.rs");
     assert_eq!(source.matches("#[no_mangle]\npub extern \"C\" fn arcrop_refuses_cut_files() -> u32 {").count(), 1);

@@ -186,10 +186,8 @@ fn classify_file_membership(s: &str, comps: &[&str]) -> Option<String> {
             "camera" if slot_idx == 3 => return Some(format!("fighter/{}/camera/{}", fighter, slot)),
             "result" if slot_idx == 3 => return Some(format!("fighter/{}/result/{}", fighter, slot)),
             "movie" if slot_idx == 3 => return Some(format!("fighter/{}/movie/{}", fighter, slot)),
-            "kirbycopy" => {
-                if slot_idx >= 4 {
-                    return Some(format!("fighter/{}/kirbycopy/{}", fighter, slot));
-                }
+            "kirbycopy" if slot_idx >= 4 => {
+                return Some(format!("fighter/{}/kirbycopy/{}", fighter, slot));
             }
             _ => {}
         }

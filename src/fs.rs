@@ -429,7 +429,7 @@ impl CachedFilesystem {
 
         // Don't unshare any files in the unshare blacklist (nus3audio handled during filesystem finish)
         let mut files_set: HashSet<Hash40> = HashSet::new();
-        for (&hash, _) in self.hash_lookup.iter() {
+        for &hash in self.hash_lookup.keys() {
             if !self.config.unshare_blacklist.contains(&hash.to_external()) {
                 files_set.insert(hash);
             }
@@ -622,9 +622,9 @@ impl GlobalFilesystem {
     }
 
     pub fn set_incoming(&mut self, hash: Option<Hash40>, archive_bytes: usize) {
-        match self {
-            Self::Initialized(fs) => fs.set_incoming(hash, archive_bytes),
-            _ if let Some(hash) = hash => error!("Cannot set the incoming load to '{}' ({:#x}) because the filesystem is not initialized!", hashes::find(hash), hash.0),
+        match (self, hash) {
+            (Self::Initialized(fs), hash) => fs.set_incoming(hash, archive_bytes),
+            (_, Some(hash)) => error!("Cannot set the incoming load to '{}' ({:#x}) because the filesystem is not initialized!", hashes::find(hash), hash.0),
             _ => error!("Cannot null out the incoming load because the filesystem is not initialized!")
         }
     }

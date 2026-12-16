@@ -1,12 +1,9 @@
-#![allow(incomplete_features)] // for if_let_guard
 #![allow(invalid_reference_casting)] // for the wild lua code
 #![feature(proc_macro_hygiene)]
-#![feature(if_let_guard)]
 #![feature(map_try_insert)] // for not overwriting previously stored hashes
 #![feature(rwlock_data_ptr)]
 #![feature(string_remove_matches)]
 // #![feature(fs_try_exists)]
-#![feature(int_roundings)]
 
 use std::{
     collections::HashMap, fmt, io::{BufWriter, Write}, path::{Path, PathBuf}, str::FromStr, sync::{LazyLock, RwLock}
