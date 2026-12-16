@@ -34,6 +34,44 @@ fn the_failure_writer_never_allocates_or_panics_by_source() {
     }
 }
 
+fn rust_fn_body<'a>(source: &'a str, signature: &str) -> &'a str {
+    let start = source.find(signature).expect(signature);
+    let open = start + source[start..].find('{').expect(signature);
+    let mut depth = 0i32;
+    for (offset, byte) in source.as_bytes()[open..].iter().enumerate() {
+        match byte {
+            b'{' => depth += 1,
+            b'}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return &source[start..open + offset + 1];
+                }
+            }
+            _ => {}
+        }
+    }
+    panic!("unclosed {}", signature);
+}
+
+#[test]
+fn upstream_config_failure_warns() {
+    let source = include_str!("../../crates/config/src/lib.rs");
+    let body = rust_fn_body(source, "fn generate_default_config");
+    assert!(body.contains("warn!(\"Could not list the config storage, assuming it is empty: {}\""));
+    assert!(body.contains("warn!(\"Could not remove outdated config entry '{}': {}\""));
+    assert!(!body.contains("clear_storage()"));
+    assert!(source.contains("could not create the config directory"));
+}
+
+#[test]
+fn default_config_omits_auto_update() {
+    let body = rust_fn_body(include_str!("../../crates/config/src/lib.rs"), "fn generate_default_config");
+    assert!(!body.contains("set_flag(\"auto_update\""));
+    assert!(body.contains("set_flag(\"arcadia_help_entry\", true)"));
+    let settings = include_str!("../../crates/arcadia/src/data/settings.rs");
+    assert!(settings.contains("(\"auto_update\", \"Check for updates on boot\")"));
+}
+
 #[test]
 fn the_guarantee_export_is_declared_with_the_fix() {
     let source = include_str!("../../src/modfs/fill.rs");

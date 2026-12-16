@@ -60,7 +60,7 @@ fn generate_default_config<CS: ConfigStorage>(storage: &mut StorageHolder<CS>) -
 
     storage.set_field("version", get_arcropolis_version().to_string())?;
     storage.set_field("logging_level", "Warn")?;
-    storage.set_flag("auto_update", true)?;
+    // auto_update stays absent. A missing flag is off. Arcadia can still create it.
     storage.set_field_json("presets", &HashSet::<Hash40>::new())?;
 
     let mut default_workspace = HashMap::<&str, &str>::new();
