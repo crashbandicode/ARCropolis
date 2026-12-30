@@ -366,7 +366,7 @@ fn initial_loading(_ctx: &InlineCtx) {
 }
 
 /// This fork's release number, shown on the title screen and used to select fork updates.
-pub(crate) const FORK_RELEASE: &str = "patched.7";
+pub(crate) const FORK_RELEASE: &str = "patched.8";
 
 #[skyline::hook(offset = offsets::title_screen_version())]
 fn change_version_string(arg: u64, string: *const c_char) {

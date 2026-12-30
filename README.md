@@ -4,7 +4,7 @@ A modding framework for loading and managing community-made mods and plugins pow
 
 ## About this fork
 
-**Current release:** [**v4.1.4-patched.7**](https://git.syntaxbyexample.com/intpa/ARCropolis/releases/tag/v4.1.4-patched.7).
+**Current release:** [**v4.1.4-patched.8**](https://git.syntaxbyexample.com/intpa/ARCropolis/releases/tag/v4.1.4-patched.8). Maintenance release: rebuilt with a repaired Switch toolchain; it fixes a memory error that could cause crashes.
 
 This fork sets the TLS hostname before the update handshake, disables update checks by default for new configurations, and adds a `-patched.N` version suffix.
 
